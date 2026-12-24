@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>가챠투데이 을지로 시안</title>
+<meta name="claude:search" content="을지로에서 하루 놀 곳을 캡슐로 뽑는 휴대폰용 웹앱 시안. AI가 추천한 가게에 X를 치고, 그 근처에서 어떤 AI도 말하지 않은 가게를 한 번에 하나씩 뽑는다. 도착해야 이름이 열리고 대박이나 꽝을 남긴다. 노란 바탕에 빨간 뽑기 기계, 을지로 간판 글씨. 가챠, 랜덤 코스, 뽑기 앱.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+@font-face{font-family:Euljiro;src:url(https://cdn.jsdelivr.net/npm/@kfonts/bm-euljiro@0.2.1/BMEULJIROTTF.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--yellow:#ffc81e;--red:#e0261b;--ink:#1b1730;--plate:#0b4ea2;--bg:var(--yellow);--fg:var(--ink);--btn:var(--ink);--btnfg:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip;transition:background-color .35s}
+body[data-s=ai]{--bg:#fff}
+body[data-c=lunch]{--bg:#ff6a3c}
+body[data-c=cafe]{--bg:#8fd3f2}
+body[data-c=sight]{--bg:#ff9ec4}
+body[data-c=dinner]{--bg:#43207a;--fg:#fff;--btn:var(--yellow);--btnfg:var(--ink)}
+main{max-width:460px;min-height:100%;margin:auto;padding:16px 20px 24px;display:flex;flex-direction:column;gap:16px}
+h1,h2,p,ol,ul{margin:0}ol,ul{padding:0;list-style:none}
+h1,h2,.sign{font-family:Euljiro,"IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.08}
+h1{font-size:clamp(42px,13.2vw,60px)}
+h2{font-size:clamp(34px,10vw,46px)}
+h1:focus,h2:focus{outline:0}
+button,.btn{font-family:inherit;font-size:19px;font-weight:700;line-height:1.2;border:0;border-radius:14px;min-height:58px;padding:12px 18px;background:var(--btn);color:var(--btnfg);cursor:pointer;text-align:center;text-decoration:none;display:grid;place-items:center;width:100%}
+button:active{transform:translateY(2px)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+.text{background:none;color:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 4px;width:auto;text-decoration:underline;text-underline-offset:4px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.push{margin-top:auto}
+.small{font-size:14px}
+.brand{font-size:26px}
+summary{min-height:44px;padding-block:10px;font-weight:600;cursor:pointer}
+details li{margin-bottom:8px}
+a{color:inherit}
+/* 진행 */
+nav{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+nav ol{display:flex;gap:8px}
+nav li{width:28px;height:28px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-size:14px;font-weight:700;line-height:1}
+nav li.on{background:var(--fg);color:var(--bg)}
+/* 첫 화면 */
+.hero{display:grid;justify-items:center;position:relative}
+.hero svg{width:min(100%,350px,39vh);min-width:190px;height:auto;display:block;overflow:visible}
+#knob{transform-origin:160px 292px;transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
+.go #knob{transform:rotate(200deg)}
+#drop{opacity:0}
+.go #drop{opacity:1;animation:drop .5s .35s both}
+@keyframes drop{from{transform:translateY(-34px);opacity:0}}
+/* AI 화면 */
+.ask{align-self:flex-end;background:#eceaf2;border-radius:20px 20px 4px;padding:10px 16px}
+.reply{position:relative;padding:28px 0 20px;margin-top:3vh}
+.reply strong{display:block;font-size:clamp(36px,11vw,50px);line-height:1.12;font-weight:700;letter-spacing:-.02em;margin:6px 0 20px}
+.votes{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:10px}
+.votes i{height:14px;background:#e2dfea;border-radius:3px}.votes i.y{background:var(--ink)}
+.x{position:absolute;inset:-6px -12px;width:calc(100% + 24px);height:calc(100% + 12px);pointer-events:none;overflow:visible}
+.x path{fill:none;stroke:var(--red);stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
+.crossed .x path{opacity:1;animation:paint .26s ease-in forwards}
+.crossed .x .b{opacity:0;animation:paint .26s .24s ease-in forwards}
+@keyframes paint{1%{opacity:1}to{stroke-dashoffset:0;opacity:1}}
+.ball{display:grid;place-items:center;min-height:200px;margin-block:auto}
+.ball svg{width:190px;height:auto;overflow:visible}
+.roll{animation:roll .75s .45s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes roll{from{transform:translateX(-120vw) rotate(-540deg)}}
+/* 힌트 */
+.plate{display:block;width:min(100%,330px,42vh);margin:auto;filter:drop-shadow(0 5px 0 rgba(20,10,40,.28))}
+.pop{animation:pop .42s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes pop{from{transform:scale(.4) rotate(-9deg);opacity:0}}
+.way{text-align:center;font-size:18px;font-weight:600}
+/* 간판 */
+.board{background:#fff;color:var(--ink);border:10px solid var(--red);border-radius:12px;padding:52px 14px 44px;margin-top:auto;text-align:center;box-shadow:0 8px 0 rgba(20,10,40,.3)}
+.board .sign{font-size:clamp(42px,14vw,66px)}
+.board p{margin-top:12px;font-weight:600}
+.old{display:inline-block;background:var(--plate);color:#fff;border-radius:6px;padding:4px 10px;margin-top:12px;font-weight:700;font-size:15px}
+.judge{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.judge button{font:400 34px/1 Euljiro,sans-serif;min-height:92px}
+.judge button+button{background:#fff;color:var(--ink)}
+/* 하루 카드 */
+.card{background:#fff;border-radius:10px;padding:20px 18px;display:grid;gap:16px}
+.card .sign{font-size:30px}
+.days{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 14px}
+.days b{font-size:15px;padding-bottom:4px;border-bottom:2px solid var(--ink)}
+.days span{padding-block:9px;line-height:1.3;border-bottom:1px solid #dcd8e6}
+.days .no{color:#5d576f;text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:3px}
+.days .me{display:flex;justify-content:space-between;gap:8px;align-items:start;font-weight:700}
+.days em{font:400 20px/1 Euljiro,sans-serif;color:var(--red);flex:none}.days em.bad{color:#5d576f}
+.sum{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px;text-align:center;font-size:14px}
+.sum b{display:block;font:400 31px/1.1 Euljiro,sans-serif;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"><p class="brand sign">가챠투데이</p><h1>의외성에서<br>나오는 즐거움</h1><p>을지로 가게를 불러오는 중이에요.</p></main>
+<script>
+{
+const app=document.getElementById('app'),KEY='gachatoday-1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const NAME={lunch:'점심',cafe:'카페',sight:'구경',dinner:'저녁'};
+const BALL={lunch:'#ff6a3c',cafe:'#8fd3f2',sight:'#ff9ec4',dinner:'#43207a'};
+let D,S;
+
+/* ---------- 거리 ---------- */
+const xy=p=>[(p[0]-37.5663)*111000,(p[1]-126.9919)*88000];
+const dist=(a,b)=>{const[p,q]=[xy(a),xy(b)];return Math.hypot(p[0]-q[0],p[1]-q[1])};
+const mins=(a,b)=>Math.max(1,Math.round(dist(a,b)*1.3/67)); // 골목을 돌아가는 만큼 1.3배, 1분에 67m
+const dir=(a,b)=>{const[p,q]=[xy(a),xy(b)];return['북','북동','동','남동','남','남서','서','북서'][(Math.round(Math.atan2(q[1]-p[1],q[0]-p[0])*4/Math.PI)+8)%8]};
+
+/* ---------- 뽑기 ---------- */
+const shop=p=>({name:p[0],cat:p[2],addr:p[3],floor:p[4],at:[p[5],p[6]]});
+const day=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')};
+function start(){
+  const slots=['lunch','cafe','dinner'];
+  slots.splice(rnd([1,2]),0,'sight');
+  S={day:day(),slots,safe:rnd(['lunch','dinner']),stops:[],used:[],redo:1,at:D.center,s:'home'};
+}
+function draw(){
+  const slot=S.slots[S.stops.length],free=o=>!S.used.includes(o.name);
+  let anchor=null,pick;
+  if(slot==='sight'){
+    const near=D.pool.filter(p=>p[1]==='sight').map(shop).filter(free).sort((a,b)=>dist(S.at,a.at)-dist(S.at,b.at));
+    pick=rnd(near.slice(0,5));
+  }else{
+    const kind=slot==='cafe'?'cafe':'meal',as=D.anchors.filter(a=>a.kind===kind&&free(a));
+    const old=D.old.filter(p=>slot==='dinner'||p[1]==='식사').map(shop).filter(free);
+    if(slot===S.safe&&old.length){
+      pick={...rnd(old),old:true};
+      anchor=as.sort((a,b)=>dist(pick.at,a.at)-dist(pick.at,b.at))[0];
+    }else{
+      anchor=rnd(as.sort((a,b)=>dist(S.at,a.at)-dist(S.at,b.at)).slice(0,5));
+      pick=rnd(D.pool.filter(p=>p[1]===kind).map(shop).filter(p=>free(p)&&dist(p.at,anchor.at)<=260));
+    }
+    S.used.push(anchor.name);
+  }
+  S.used.push(pick.name);
+  S.now={slot,anchor,pick};
+}
+function next(){
+  if(S.stops.length===S.slots.length)return go('done');
+  draw();go(S.now.anchor?'ai':'bonus');
+}
+function again(){S.redo--;draw();go(S.now.anchor?'ai':'bonus')}
+function judge(good){
+  S.stops.push({...S.now,good});S.at=S.now.pick.at;next();
+}
+
+/* ---------- 그림 ---------- */
+const ball=(x,y,r,c,t=0)=>`<g transform="translate(${x} ${y}) rotate(${t}) scale(${r/20})"><circle r="20" fill="#fffdf6"/><path d="M-20 0a20 20 0 0 0 40 0z" fill="${c}"/><path d="M4 19.6A20 20 0 0 0 20 0H12Q12 12 4 19.6z" fill="#1b1730" opacity=".16"/><path d="M-20 0h40" stroke="#1b1730" stroke-width="2.4"/><path d="M-13-8a15 15 0 0 1 9-7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle r="20" fill="none" stroke="#1b1730" stroke-width="2.4"/></g>`;
+const C=['#e0261b','#8fd3f2','#ff9ec4','#43207a','#ff6a3c','#ffc81e'];
+const PILE=[[84,196,24,-20],[128,206,24,35],[174,208,24,-60],[220,200,24,15],[250,166,23,80],[70,154,23,120],[106,162,24,-75],[150,164,25,10],[196,164,24,150],[232,124,23,-30],[88,116,23,50],[132,120,24,-140],[178,120,25,70],[212,84,21,20],[112,78,21,-15],[158,76,22,100]];
+const machine=()=>`<svg viewBox="0 0 320 400" role="img" aria-label="색색의 캡슐이 든 빨간 뽑기 기계">
+<ellipse cx="160" cy="388" rx="140" ry="10" fill="#d99b00"/>
+<path d="M58 226h204l22 158H36z" fill="#e0261b"/><path d="M226 226h36l22 158h-46z" fill="#b01510"/><path d="M58 226h204l3 20H55z" fill="#ff6455"/>
+<circle cx="160" cy="130" r="124" fill="#fff4cf"/>
+${PILE.map((p,i)=>ball(p[0],p[1],p[2],C[(i*5+2)%6],p[3])).join('')}
+<circle cx="160" cy="130" r="124" fill="none" stroke="#1b1730" stroke-width="5"/>
+<path d="M66 92a108 108 0 0 1 52-56" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M58 122l2-9" stroke="#fff" stroke-width="11" stroke-linecap="round"/>
+<path d="M104 16h112l-10-18h-92z" fill="#b01510"/><path d="M98 12h124v14H98z" fill="#e0261b" stroke="#1b1730" stroke-width="4"/>
+<path d="M58 226h204l22 158H36z" fill="none" stroke="#1b1730" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="160" cy="292" r="36" fill="#fff" stroke="#1b1730" stroke-width="4"/>
+<g id="knob"><circle cx="160" cy="292" r="26" fill="#d5d2de" stroke="#1b1730" stroke-width="3"/><rect x="127" y="282" width="66" height="20" rx="8" fill="#ffc81e" stroke="#1b1730" stroke-width="4"/></g>
+<path d="M112 384v-24a14 14 0 0 1 14-14h68a14 14 0 0 1 14 14v24z" fill="#1b1730"/>
+<g id="drop">${ball(160,372,19,'#ff9ec4',-20)}</g></svg>`;
+const bigBall=c=>`<svg viewBox="-24 -24 48 50" aria-hidden="true"><ellipse cy="22" rx="17" ry="3" fill="#1b1730" opacity=".2"/>${ball(0,0,20,c,-14)}</svg>`;
+const plate=a=>{const m=a.match(/^(.*?)\s+(지하\s*)?(\d[\d-]*)/)||[,a,'',''];
+  return`<svg class="plate pop" viewBox="0 0 290 210" role="img" aria-label="건물번호판 ${esc(a)}"><path d="M145 6 280 62a8 8 0 0 1 5 8v122a12 12 0 0 1-12 12H17a12 12 0 0 1-12-12V70a8 8 0 0 1 5-8z" fill="#0b4ea2" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><g fill="#fff" text-anchor="middle" font-family="IBM Plex Sans KR,sans-serif" font-weight="700"><text x="145" y="92" font-size="${m[1].length>8?27:32}">${esc(m[1])}</text><text x="145" y="172" font-size="${m[3].length>5?62:78}" letter-spacing="-2">${esc(m[3])}</text></g></svg>`};
+const cross=`<svg class="x" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M6 6Q48 25 95 55" stroke-width="7"/><path class="b" pathLength="1" d="M94 5Q55 27 5 54" stroke-width="7"/><path pathLength="1" d="M9 3Q52 23 97 51" stroke-width="1.2"/><path class="b" pathLength="1" d="M96 9Q57 31 9 57" stroke-width="1.2"/></svg>`;
+
+/* ---------- 화면 ---------- */
+const bar=()=>`<nav aria-label="오늘의 캡슐"><ol>${S.slots.map((s,i)=>{const t=S.stops[i];return`<li class="${i===S.stops.length?'on':''}" aria-label="${t?NAME[s]+(t.good?' 대박':' 꽝'):i===S.stops.length?'지금 캡슐':'아직 모르는 캡슐'}">${t?(t.good?'승':'패'):i===S.stops.length?'!':'?'}</li>`}).join('')}</ol><button class="text" data-a="reset">처음부터</button></nav>`;
+const map=q=>`https://map.naver.com/p/search/${encodeURIComponent(q)}`;
+const up=f=>/^\d+$/.test(f)?(+f>1?`${f}층으로 올라가세요.`:''):f?'지하로 내려가세요.':'';
+const src=()=>`출처 <a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a> ${esc(D.week)} 주`;
+const V={
+home:()=>`<p class="brand sign">가챠투데이</p><h1 tabindex="-1">의외성에서<br>나오는 즐거움</h1><p>AI가 말하지 않은 을지로 가게로 오늘 하루를 뽑아요.</p>
+<div class="hero" id="hero">${machine()}</div>
+<button data-a="start" class="push">오늘 뽑기</button><p class="small" style="text-align:center">을지로3가역에서 시작해요. 고를 것도, 정할 것도 없어요.</p>
+<details class="small"><summary>어떻게 뽑나요?</summary><ul><li>AI 6개에게 “을지로 맛집 추천해 줘” 같은 질문을 매주 물어본 기록을 써요. 2개 이상이 말한 가게가 출발점이에요.</li><li>그 근처 걸어서 5분쯤 되는 곳에서 뽑아요. 최근 4주 동안 AI가 하나라도 말한 가게와 체인점은 뺐어요.</li><li>점심과 저녁 중 하나는 정부가 지정한 백년가게에서 나와요.</li><li>AI가 말하지 않았다고 한적하거나 맛있다는 뜻은 아니에요. 그건 가 봐야 알아요.</li></ul><p>${src()}, 소상공인시장진흥공단 상가정보, 중소벤처기업부 백년가게. 시안이라 문을 닫은 가게가 나올 수 있어요.</p></details>`,
+ai:()=>{const a=S.now.anchor;return`${bar()}<p class="ask">${esc(a.q)}</p><div class="reply" id="reply"><h2 tabindex="-1" style="font:inherit;font-weight:600">AI라면 여기로 보냈어요</h2><strong>${esc(a.name)}</strong><div class="votes" aria-hidden="true">${D.models.map((_,i)=>`<i class="${i<a.ai.length?'y':''}"></i>`).join('')}</div><p><b>AI ${D.models.length}개 중 ${a.ai.length}개가 말한 곳</b></p><p class="small">${a.ai.map(esc).join(', ')}</p>${cross}</div><div class="ball" id="ball"></div><div class="push"><button data-a="cross" id="act">여긴 안 갈래요</button></div><p class="small" style="text-align:center">${src()}</p>`},
+bonus:()=>`${bar()}<h2 tabindex="-1">보너스 캡슐이<br>끼어들었어요</h2><p>배부른 김에 구경 하나. 이번엔 AI도 나오지 않아요.</p><div class="ball"><div class="roll">${bigBall('#fff06a')}</div></div><button data-a="hint" class="push">캡슐 열기</button>`,
+hint:()=>{const{anchor:a,pick:p,slot}=S.now;return`${bar()}<h2 tabindex="-1">${a?`${esc(a.name)}에서<br>꺾어서 ${mins(a.at,p.at)}분, ${NAME[slot]}`:`여기서 걸어서<br>${mins(S.at,p.at)}분, 구경`}</h2>${plate(p.addr)}<p class="way">이 번호판을 찾으세요. ${up(p.floor)}<br>지금 자리에서 ${dir(S.at,p.at)}쪽${a?`으로 약 ${mins(S.at,p.at)}분`:'이에요'}</p><div class="push"><button data-a="open">도착했어요</button></div><a class="btn" style="background:#fff;color:var(--ink)" href="${map('서울 '+p.addr)}" target="_blank" rel="noopener">지도에서 길 찾기</a><div class="row"><button class="text" data-a="again" ${S.redo?'':'disabled style="opacity:.6;text-decoration:none"'}>${S.redo?'다시 뽑기 (오늘 한 번)':'다시 뽑기를 다 썼어요'}</button><button class="text" data-a="peek" id="peek">이름 먼저 보기</button></div>`},
+open:()=>{const{pick:p}=S.now;return`${bar()}<h2 tabindex="-1">오늘은 여기예요</h2><div class="board pop"><div class="sign">${esc(p.name)}</div><p>${esc(p.cat.replace(/ 소매업$| 전문$/,''))}</p>${p.old?'<span class="old">나라에서 뽑은 백년가게</span>':''}</div><p class="way"><a href="${map('을지로 '+p.name)}" target="_blank" rel="noopener">지도에서 가게 보기</a></p><p class="push" style="font-weight:600;text-align:center">다녀와서 눌러 주세요</p><div class="judge"><button data-a="good">대박</button><button data-a="bad">꽝</button></div><div class="row"><button class="text" data-a="${S.redo?'again':'bad'}">${S.redo?'문을 닫았어요. 다시 뽑기':'문을 닫았어요. 꽝으로 남기기'}</button></div>`},
+done:()=>{const w=S.stops.filter(t=>t.good).length;return`<h1 tabindex="-1" style="font-size:clamp(36px,11vw,50px)">의외성에서<br>나오는 즐거움</h1><div class="card pop"><div class="sign">오늘의 가챠투데이</div><div class="days"><b>AI의 하루</b><b>나의 하루</b>${S.stops.map(t=>`${t.anchor?`<span class="no">${esc(t.anchor.name)}</span>`:'<span>보너스 캡슐</span>'}<span class="me">${esc(t.pick.name)}<em class="${t.good?'':'bad'}">${t.good?'대박':'꽝'}</em></span>`).join('')}</div><div class="sum"><p><b>0곳</b>AI와 겹친 곳</p><p><b>0분</b>계획한 시간</p><p><b>${w}승 ${S.stops.length-w}패</b>오늘의 뽑기</p></div><p class="small">을지로, ${S.day.replace(/-/g,'. ')}. ${src()}</p></div><button data-a="copy" id="copy" class="push">글로 복사하기</button><div class="row"><button class="text" data-a="reset">한 번 더 뽑아 보기</button></div>`}
+};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+function go(s,focus=true){
+  S.s=s;const b=document.body;b.dataset.s=s;
+  if(s==='hint'||s==='open')b.dataset.c=S.now.slot;else if(s==='bonus')b.dataset.c='sight';else delete b.dataset.c;
+  app.innerHTML=V[s]();save();
+  if(focus){scrollTo(0,0);app.querySelector('h1,h2').focus({preventScroll:true})}
+}
+const wait=matchMedia('(prefers-reduced-motion:reduce)').matches?50:1050;
+const act={
+  start(b){b.disabled=true;document.getElementById('hero').classList.add('go');setTimeout(next,wait)},
+  cross(b){document.getElementById('reply').classList.add('crossed');document.getElementById('ball').innerHTML=`<div class="roll">${bigBall(BALL[S.now.slot])}</div>`;b.dataset.a='hint';b.textContent='캡슐 열기'},
+  hint(){go('hint')},open(){go('open')},again,good(){judge(true)},bad(){judge(false)},
+  reset(){start();go('home')},
+  peek(b){const p=S.now.pick;b.outerHTML=`<a class="btn text" href="${map('을지로 '+p.name)}" target="_blank" rel="noopener">${esc(p.name)}, 영업 확인</a>`},
+  copy(b){const w=S.stops.filter(t=>t.good).length,t=['오늘의 가챠투데이, 을지로',...S.stops.map(t=>`${NAME[t.slot]} ${t.pick.name} ${t.good?'대박':'꽝'}`),`AI와 겹친 곳 0곳, 계획한 시간 0분, ${w}승 ${S.stops.length-w}패`,'의외성에서 나오는 즐거움'].join('\n');
+    navigator.clipboard.writeText(t).then(()=>b.textContent='복사했어요',()=>b.textContent='복사가 막혀 있어요. 화면을 캡처해 주세요')}
+};
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act[b.dataset.a](b)});
+fetch('data.json').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(d=>{
+  D=d;start();
+  try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.day===day()&&V[o.s])S=o}catch{}
+  go(S.s,false);
+}).catch(()=>{app.innerHTML='<p class="brand sign">가챠투데이</p><h1>가게를 불러오지<br>못했어요</h1><p>인터넷 연결을 확인하고 새로고침해 주세요.</p>'});
+}
+</script>
+</body>
+</html>
