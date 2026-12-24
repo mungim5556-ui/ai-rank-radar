@@ -113,7 +113,7 @@ const day=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDat
 function start(){
   const slots=['lunch','cafe','dinner'];
   slots.splice(rnd([1,2]),0,'sight');
-  S={day:day(),slots,safe:rnd(['lunch','dinner']),stops:[],used:[],redo:1,at:D.center,s:'home'};
+  S={day:day(),slots,stops:[],used:[],redo:1,at:D.center,s:'home'};
 }
 function draw(){
   const slot=S.slots[S.stops.length],free=o=>!S.used.includes(o.name);
@@ -123,14 +123,10 @@ function draw(){
     pick=rnd(near.slice(0,5));
   }else{
     const kind=slot==='cafe'?'cafe':'meal',as=D.anchors.filter(a=>a.kind===kind&&free(a));
-    const old=D.old.filter(p=>slot==='dinner'||p[1]==='식사').map(shop).filter(free);
-    if(slot===S.safe&&old.length){
-      pick={...rnd(old),old:true};
-      anchor=as.sort((a,b)=>dist(pick.at,a.at)-dist(pick.at,b.at))[0];
-    }else{
-      anchor=rnd(as.sort((a,b)=>dist(S.at,a.at)-dist(S.at,b.at)).slice(0,5));
-      pick=rnd(D.pool.filter(p=>p[1]===kind).map(shop).filter(p=>free(p)&&dist(p.at,anchor.at)<=260));
-    }
+    // 백년가게도 같은 통에 섞는다. 맥줏집인 곳은 저녁에만 나온다.
+    const old=kind==='meal'?D.old.filter(p=>slot==='dinner'||p[1]==='식사').map(p=>({...shop(p),old:true})):[];
+    anchor=rnd(as.sort((a,b)=>dist(S.at,a.at)-dist(S.at,b.at)).slice(0,5));
+    pick=rnd([...D.pool.filter(p=>p[1]===kind).map(shop),...old].filter(p=>free(p)&&dist(p.at,anchor.at)<=260));
     S.used.push(anchor.name);
   }
   S.used.push(pick.name);
@@ -176,7 +172,7 @@ const V={
 home:()=>`<p class="brand sign">가챠투데이</p><h1 tabindex="-1">의외성에서<br>나오는 즐거움</h1><p>AI가 말하지 않은 을지로 가게로 오늘 하루를 뽑아요.</p>
 <div class="hero" id="hero">${machine()}</div>
 <button data-a="start" class="push">오늘 뽑기</button><p class="small" style="text-align:center">을지로3가역에서 시작해요. 고를 것도, 정할 것도 없어요.</p>
-<details class="small"><summary>어떻게 뽑나요?</summary><ul><li>AI 6개에게 “을지로 맛집 추천해 줘” 같은 질문을 매주 물어본 기록을 써요. 2개 이상이 말한 가게가 출발점이에요.</li><li>그 근처 걸어서 5분쯤 되는 곳에서 뽑아요. 최근 4주 동안 AI가 하나라도 말한 가게와 체인점은 뺐어요.</li><li>점심과 저녁 중 하나는 정부가 지정한 백년가게에서 나와요.</li><li>AI가 말하지 않았다고 한적하거나 맛있다는 뜻은 아니에요. 그건 가 봐야 알아요.</li></ul><p>${src()}, 소상공인시장진흥공단 상가정보, 중소벤처기업부 백년가게. 시안이라 문을 닫은 가게가 나올 수 있어요.</p></details>`,
+<details class="small"><summary>어떻게 뽑나요?</summary><ul><li>AI 6개에게 “을지로 맛집 추천해 줘” 같은 질문을 매주 물어본 기록을 써요. 2개 이상이 말한 가게가 출발점이에요.</li><li>그 근처 걸어서 5분쯤 되는 곳에서 뽑아요. 최근 4주 동안 AI가 하나라도 말한 가게와 체인점은 뺐어요.</li><li>아주 가끔 정부가 지정한 백년가게가 나와요. 운이 좋은 날이에요.</li><li>AI가 말하지 않았다고 한적하거나 맛있다는 뜻은 아니에요. 그건 가 봐야 알아요.</li></ul><p>${src()}, 소상공인시장진흥공단 상가정보, 중소벤처기업부 백년가게. 시안이라 문을 닫은 가게가 나올 수 있어요.</p></details>`,
 ai:()=>{const a=S.now.anchor;return`${bar()}<p class="ask">${esc(a.q)}</p><div class="reply" id="reply"><h2 tabindex="-1" style="font:inherit;font-weight:600">AI라면 여기로 보냈어요</h2><strong>${esc(a.name)}</strong><div class="votes" aria-hidden="true">${D.models.map((_,i)=>`<i class="${i<a.ai.length?'y':''}"></i>`).join('')}</div><p><b>AI ${D.models.length}개 중 ${a.ai.length}개가 말한 곳</b></p><p class="small">${a.ai.map(esc).join(', ')}</p>${cross}</div><div class="ball" id="ball"></div><div class="push"><button data-a="cross" id="act">여긴 안 갈래요</button></div><p class="small" style="text-align:center">${src()}</p>`},
 bonus:()=>`${bar()}<h2 tabindex="-1">보너스 캡슐이<br>끼어들었어요</h2><p>배부른 김에 구경 하나. 이번엔 AI도 나오지 않아요.</p><div class="ball"><div class="roll">${bigBall('#fff06a')}</div></div><button data-a="hint" class="push">캡슐 열기</button>`,
 hint:()=>{const{anchor:a,pick:p,slot}=S.now;return`${bar()}<h2 tabindex="-1">${a?`${esc(a.name)}에서<br>꺾어서 ${mins(a.at,p.at)}분, ${NAME[slot]}`:`여기서 걸어서<br>${mins(S.at,p.at)}분, 구경`}</h2>${plate(p.addr)}<p class="way">이 번호판을 찾으세요. ${up(p.floor)}<br>지금 자리에서 ${dir(S.at,p.at)}쪽${a?`으로 약 ${mins(S.at,p.at)}분`:'이에요'}</p><div class="push"><button data-a="open">도착했어요</button></div><a class="btn" style="background:#fff;color:var(--ink)" href="${map('서울 '+p.addr)}" target="_blank" rel="noopener">지도에서 길 찾기</a><div class="row"><button class="text" data-a="again" ${S.redo?'':'disabled style="opacity:.6;text-decoration:none"'}>${S.redo?'다시 뽑기 (오늘 한 번)':'다시 뽑기를 다 썼어요'}</button><button class="text" data-a="peek" id="peek">이름 먼저 보기</button></div>`},
