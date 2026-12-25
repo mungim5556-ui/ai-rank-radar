@@ -4,7 +4,11 @@
 
 쉬는 날 계획 짜기 귀찮을 때, AI가 말하지 않은 을지로 가게를 캡슐로 뽑아 하루를 노는 웹앱이다.
 
-**써 보기: https://mungim5556-ui.github.io/ai-rank-radar/**
+**[바로 써 보기](https://mungim5556-ui.github.io/ai-rank-radar/)** | **[54초 시연 영상](https://mungim5556-ui.github.io/ai-rank-radar/demo.mp4)**
+
+| AI 추천에 X | 번호판만 보고 찾기 | 도착하면 이름 공개 | 지도로 보기 | 나란히 보기 |
+|---|---|---|---|---|
+| <img src="docs/images/1-ai.png" width="170" alt="AI가 추천한 커피한약방에 빨간 X가 쳐지고 캡슐이 나온 화면"> | <img src="docs/images/2-plate.png" width="170" alt="건물번호판만 보이는 화면"> | <img src="docs/images/3-open.png" width="170" alt="간판처럼 가게 이름이 열린 화면"> | <img src="docs/images/4-map.png" width="170" alt="내가 간 길과 AI가 추천한 가게를 이은 길을 겹친 지도"> | <img src="docs/images/5-list.png" width="170" alt="AI의 하루와 나의 하루를 나란히 놓은 표"> |
 
 1. AI 6개가 추천한 가게를 먼저 보여 준다. 거기로는 가지 않는다.
 2. 그 근처 걸어서 5분 안에서, 어떤 AI도 말하지 않은 가게가 캡슐로 나온다.
@@ -48,6 +52,7 @@ site/              웹사이트. 빌드 없이 그대로 올린다.
   style.css
 scripts/update.py  매주 자료를 받아 site/data.json을 만든다
 scripts/names.py   AI가 말한 이름과 등록된 상호가 같은 가게인지 비교한다
+scripts/capture.js 위의 화면 사진과 시연 영상을 다시 만든다
 scripts/make_base.py  상가정보가 새로 나올 때 data/base.json을 만든다
 tests/             시험. 가짜 가게를 써서 API 키 없이 돌아간다.
 ```
@@ -73,7 +78,7 @@ npm test
 python3 -m unittest discover -s tests
 ```
 
-테마마다 수백 번 뽑아 빈 캡슐, 겹치는 가게, 5분을 넘는 거리가 없는지 보고, 브라우저로 처음부터 끝까지 눌러 본다. 올릴 때마다 깃허브에서도 돌아간다.
+테마마다 수백 번 뽑아 빈 캡슐, 겹치는 가게, 5분을 넘는 거리가 없는지 본다. AI가 추천한 가게가 거의 없는 주에도 멈추지 않는지, AI가 말한 가게가 다른 표기로 섞이지 않는지도 본다. 브라우저로는 처음부터 끝까지 눌러 본다. 올릴 때마다 깃허브에서도 돌아간다.
 
 ## 매주 갱신
 
