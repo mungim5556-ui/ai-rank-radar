@@ -1,7 +1,7 @@
 // 화면과 버튼. 뽑기 규칙은 course.js, 그림은 art.js, 지도는 map.js에 있다.
 
 import { BALL, bigBall, cross, esc, machine, plate } from "./art.js";
-import { NAME, THEME, direction, draw, finish, isDone, isToday, minutes, newDay, wins } from "./course.js";
+import { NAME, THEME, direction, draw, finish, isDone, isToday, minutes, newDay, overlaps, wins } from "./course.js";
 import { drawMap } from "./map.js";
 
 const KEY = "gachatoday-3"; // 저장하는 모양이 바뀌면 숫자를 올린다
@@ -55,7 +55,7 @@ const screens = {
 <details class="small"><summary>어떻게 뽑나요?</summary><ul>
 <li>테마는 고르고 싶을 때만 고르세요. 그냥 뽑으면 아무거나로 시작해요.</li>
 <li>AI 6개에게 “을지로 맛집 추천해 줘” 같은 질문을 매주 물어본 기록을 써요. 2개 이상이 말한 가게가 출발점이에요.</li>
-<li>그 근처 걸어서 5분쯤 되는 곳에서 뽑아요. 최근 4주 AI 답변 ${data.answers}개에 나온 가게 이름 ${data.names}개와 체인점은 뺐어요.</li>
+<li>그 근처 걸어서 5분쯤 되는 곳에서 뽑아요. 최근 4주 AI 답변 ${data.answers}개에 나온 가게 이름 ${data.said.length}개와 체인점은 뺐어요.</li>
 <li>아주 가끔 정부가 지정한 백년가게가 나와요. 운이 좋은 날이에요.</li>
 <li>식당과 카페는 서울시 인허가 자료(${esc(data.checked)})에서 영업 중인 곳만 남겼어요. 쉬는 날이나 구경 가게가 문을 열었는지는 알 수 없어요.</li>
 <li>AI가 말하지 않았다고 한적하거나 맛있다는 뜻은 아니에요. 그건 가 봐야 알아요.</li>
@@ -142,7 +142,7 @@ ${link(naverMap("을지로 " + pick.name), "지도에서 보기", ' class="btn t
 <div class="map" id="map">${drawMap(state, data)}</div>
 <div class="days" id="days" hidden><b>AI의 하루</b><b>나의 하루</b>${rows.join("")}</div>
 <div class="sum">
-<p><b>0곳</b>AI와 겹친 곳</p><p><b>0분</b>계획한 시간</p><p><b>${won}승 ${state.stops.length - won}패</b>오늘의 뽑기</p>
+<p><b>${overlaps(state, data)}곳</b>AI와 겹친 곳</p><p><b>0분</b>계획한 시간</p><p><b>${won}승 ${state.stops.length - won}패</b>오늘의 뽑기</p>
 </div>
 <p class="small">을지로 ${THEME[state.theme].name}, ${state.day.replace(/-/g, ". ")}. ${source()}</p>
 </div>
@@ -176,9 +176,9 @@ function show(screen, focus = true) {
 }
 
 function nextCapsule() {
-  if (isDone(state)) return show("done");
-  draw(state, data);
-  show(state.now.anchor ? "ai" : "bonus");
+  if (!isDone(state) && draw(state, data)) return show(state.now.anchor ? "ai" : "bonus");
+  if (state.stops.length) return show("done");
+  sorry("뽑을 가게가<br>없어요", "이번 주 자료에 뽑을 가게가 없어요. 다음 주에 다시 와 주세요.");
 }
 
 function showCard(id) {
@@ -192,7 +192,7 @@ function shareText() {
   return [
     `오늘의 가챠투데이, 을지로 ${THEME[state.theme].name}`,
     ...state.stops.map((s) => `${s.anchor ? s.anchor.name + " 대신 " : ""}${s.pick.name} ${s.good ? "대박" : "꽝"}`),
-    `AI와 겹친 곳 0곳, 계획한 시간 0분, ${won}승 ${state.stops.length - won}패`,
+    `AI와 겹친 곳 ${overlaps(state, data)}곳, 계획한 시간 0분, ${won}승 ${state.stops.length - won}패`,
     "의외성에서 나오는 즐거움",
   ].join("\n");
 }
@@ -263,14 +263,24 @@ function restore() {
   return newDay("any", data);
 }
 
+function sorry(title, text) {
+  app.innerHTML = `<p class="brand sign">가챠투데이</p><h1>${title}</h1><p>${text}</p>`;
+}
+
 async function main() {
+  const title = "가게를 불러오지<br>못했어요";
+  let res;
   try {
-    const res = await fetch("data.json");
-    if (!res.ok) throw new Error(res.status);
-    data = await res.json();
+    res = await fetch("data.json", { cache: "no-cache" });
   } catch {
-    app.innerHTML = `<p class="brand sign">가챠투데이</p><h1>가게를 불러오지<br>못했어요</h1><p>인터넷 연결을 확인하고 새로고침해 주세요.</p>`;
-    return;
+    return sorry(title, "인터넷 연결을 확인하고 새로고침해 주세요.");
+  }
+  try {
+    if (!res.ok) throw new Error(`data.json ${res.status}`);
+    data = await res.json();
+  } catch (e) {
+    console.error(e); // 직접 실행했다면 scripts/update.py로 data.json을 먼저 만들어야 한다
+    return sorry(title, "가게 자료에 문제가 있어요. 인터넷 문제는 아니니 잠시 뒤에 다시 와 주세요.");
   }
   state = restore();
   show(state.screen, false);

@@ -81,40 +81,54 @@ export const newDay = (theme, data) => ({
 const toShop = ([name, , cat, addr, floor, lat, lon]) => ({ name, cat, addr, floor, at: [lat, lon] });
 const nearest = (from, list) => [...list].sort((a, b) => dist(from, a.at) - dist(from, b.at)).slice(0, 5);
 
-/** 다음 캡슐을 뽑아 state.now에 넣는다. */
-export function draw(state, data, hour = new Date().getHours()) {
-  const slot = state.slots[state.stops.length];
+/** 이 종류의 캡슐에 넣을 { anchor, pick }. 뽑을 가게가 없으면 null이다. */
+function pickFor(slot, state, data, hour, reuseAnchor) {
   const unused = (shop) => !state.used.includes(shop.name);
-  let anchor = null;
-  let pick;
 
   if (slot === "sight") {
     // GenRank의 동네 데이터에 구경할 만한 업종이 없어서, 지금 자리에서 가까운 곳 중에 뽑는다.
     const shops = data.pool.filter((p) => p[1] === "sight").map(toShop);
-    pick = pickOne(nearest(state.at, shops.filter(unused)));
-  } else {
-    const kind = slot === "cafe" ? "cafe" : "meal";
-    let shops = data.pool.filter((p) => p[1] === kind && (slot !== "snack" || p[2].includes("분식"))).map(toShop);
-    if (slot === "meal") {
-      // 백년가게도 같은 통에 섞는다. 맥줏집인 곳은 오후 5시부터 나온다.
-      const open = data.old.filter((p) => p[1] === "식사" || hour >= 17);
-      shops.push(...open.map((p) => ({ ...toShop(p), old: true })));
-    }
-    shops = shops.filter(unused);
-    const around = (a) => shops.filter((s) => dist(s.at, a.at) <= NEAR);
-    // AI가 추천한 가게를 먼저 고르고, 그 근처에서 방향을 튼다.
-    anchor = pickOne(
-      nearest(
-        state.at,
-        data.anchors.filter((a) => a.kind === kind && unused(a) && around(a).length),
-      ),
-    );
-    pick = pickOne(around(anchor));
-    state.used.push(anchor.name);
+    const pick = pickOne(nearest(state.at, shops.filter(unused)));
+    return pick ? { anchor: null, pick } : null;
   }
 
-  state.used.push(pick.name);
-  state.now = { slot, anchor, pick };
+  const kind = slot === "cafe" ? "cafe" : "meal";
+  let shops = data.pool.filter((p) => p[1] === kind && (slot !== "snack" || p[2].includes("분식"))).map(toShop);
+  if (slot === "meal") {
+    // 백년가게도 같은 통에 섞는다. 맥줏집인 곳은 오후 5시부터 나온다.
+    const open = data.old.filter((p) => p[1] === "식사" || hour >= 17);
+    shops.push(...open.map((p) => ({ ...toShop(p), old: true })));
+  }
+  shops = shops.filter(unused);
+  const around = (a) => shops.filter((s) => dist(s.at, a.at) <= NEAR);
+  // AI가 추천한 가게를 먼저 고르고, 그 근처에서 방향을 튼다.
+  const anchors = data.anchors.filter((a) => a.kind === kind && (reuseAnchor || unused(a)) && around(a).length);
+  if (!anchors.length) return null;
+  const anchor = pickOne(nearest(state.at, anchors));
+  return { anchor, pick: pickOne(around(anchor)) };
+}
+
+/**
+ * 다음 캡슐을 뽑아 state.now에 넣는다. 더 뽑을 곳이 없으면 false를 돌려준다.
+ * AI가 추천한 가게가 적은 주에는 같은 출발점을 한 번 더 쓰고, 그래도 없으면 다른 종류의 캡슐로 바꾼다.
+ */
+export function draw(state, data, hour = new Date().getHours()) {
+  const wanted = state.slots[state.stops.length];
+  const others = Object.keys(NAME).filter((slot) => slot !== wanted);
+  for (const slot of [wanted, ...others]) {
+    for (const reuseAnchor of [false, true]) {
+      const found = pickFor(slot, state, data, hour, reuseAnchor);
+      if (!found) continue;
+      state.slots[state.stops.length] = slot;
+      state.now = { slot, ...found };
+      state.used.push(found.pick.name);
+      if (found.anchor) state.used.push(found.anchor.name);
+      return true;
+    }
+  }
+  state.slots.length = state.stops.length; // 뽑을 곳이 없으면 하루를 여기서 마친다
+  state.now = null;
+  return false;
 }
 
 /** 지금 캡슐에 대박이나 꽝을 남기고 그 자리로 옮긴다. */
@@ -125,3 +139,18 @@ export function finish(state, good) {
 
 export const isDone = (state) => state.stops.length === state.slots.length;
 export const wins = (state) => state.stops.filter((s) => s.good).length;
+
+/** 이름을 짧은 수로 바꾼 값(FNV-1a). scripts/names.py의 code와 같다. */
+export function nameCode(name) {
+  let h = 0x811c9dc5;
+  for (const c of name
+    .replace(/\(.*?\)/g, "")
+    .toLowerCase()
+    .replace(/[^0-9a-z가-힣]/g, "")) {
+    h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  }
+  return h.toString(16);
+}
+
+/** 오늘 다녀온 곳 가운데 AI가 말한 이름이 몇 곳인지 센다. data.said는 최근 4주 답변에 나온 이름들의 nameCode다. */
+export const overlaps = (state, data) => state.stops.filter((s) => data.said.includes(nameCode(s.pick.name))).length;

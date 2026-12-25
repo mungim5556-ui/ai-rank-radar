@@ -1,5 +1,7 @@
 // 시험용 가짜 을지로. 실제 가게나 GenRank 답변은 들어 있지 않다.
 
+import { nameCode } from "../site/js/course.js";
+
 const CENTER = [37.5663, 126.9919];
 const at = (east, south) => [CENTER[0] - south / 111000, CENTER[1] + east / 88000];
 const grid = [-300, -100, 100, 300].flatMap((x) => [-200, 0, 200].map((y) => [x, y]));
@@ -25,7 +27,7 @@ export const data = {
   week: "2026-01-04",
   checked: "2026-01-05",
   answers: 100,
-  names: 50,
+  said: anchors.map((a) => nameCode(a.name)),
   models: ["가 AI", "나 AI", "다 AI", "라 AI", "마 AI", "바 AI"],
   center: CENTER,
   anchors,

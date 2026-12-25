@@ -96,7 +96,7 @@ function roadLabel(board, name, points) {
   return "";
 }
 
-/** 내가 간 길과 AI가 보내려던 길을 겹쳐 그린다. */
+/** 내가 간 길과, AI가 추천한 가게를 이은 길을 겹쳐 그린다. */
 export function drawMap(state, data) {
   const { stops, color } = state;
   const mineAt = [data.center, ...stops.map((s) => s.pick.at)].map(toMeters);
@@ -167,6 +167,6 @@ ${balls.join("")}
 </svg>
 <p class="small">
 <span><svg viewBox="0 0 26 14" aria-hidden="true"><path d="M2 7h22" stroke="#1b1730" stroke-width="5" stroke-linecap="round"/></svg>내가 간 길</span>
-<span><svg viewBox="0 0 26 14" aria-hidden="true"><path d="M1 7h25" stroke="#5d576f" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"/>${crossMark(13, 7, 5)}</svg>AI가 보내려던 길</span>
+<span><svg viewBox="0 0 26 14" aria-hidden="true"><path d="M1 7h25" stroke="#5d576f" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"/>${crossMark(13, 7, 5)}</svg>AI가 추천한 가게를 이은 길</span>
 </p>`;
 }

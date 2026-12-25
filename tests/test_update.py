@@ -13,13 +13,6 @@ def licence(name, address, state="영업/정상", kind="한식"):
 
 
 class Names(unittest.TestCase):
-    def test_norm_drops_brackets_and_marks(self):
-        self.assertEqual(update.norm("Cafe 시험 (을지로점)"), "cafe시험")
-
-    def test_base_drops_branch(self):
-        self.assertEqual(update.base("시험식당을지로점"), "시험식당")
-        self.assertEqual(update.base("시험식당본점"), "시험식당")
-
     def test_same_shop(self):
         self.assertTrue(update.same("시험식당", "시험식당본점"))
         self.assertFalse(update.same("시험식당", "다른식당"))
@@ -37,6 +30,18 @@ class Licences(unittest.TestCase):
                                          licence("먼 가게", "다른로 9")]], spot)
         self.assertEqual({a: [x["name"] for x in v] for a, v in shops.items()}, {"시험로 1": ["연 가게"]})
         self.assertEqual(day, "2026-01-05")
+
+
+class CenturyShops(unittest.TestCase):
+    def test_signboard_name_is_checked(self):
+        """등록된 상호가 짧아도 AI가 간판 이름을 말했으면 뽑지 않는다."""
+        (name, address), signs = next(iter(update.SIGN.items()))
+        old = [[name, "저녁", "생맥주", address, "1", *update.CENTER], ["시험옥", "식사", "한식", "시험로 1", "1", *update.CENTER]]
+        licensed = {address: [{"key": update.norm(name)}], "시험로 1": [{"key": "시험옥"}]}
+        names = lambda said: [o[0] for o in update.century_shops(old, update.Said(said), licensed)]
+        self.assertEqual(names(["다른가게"]), [signs[0], "시험옥"])
+        self.assertEqual(names([signs[1]]), ["시험옥"])
+        self.assertEqual(names(["시험옥 본점"]), [signs[0]])
 
 
 class Roads(unittest.TestCase):

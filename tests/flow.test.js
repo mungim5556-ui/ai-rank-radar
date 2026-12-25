@@ -115,7 +115,7 @@ test("다시 뽑기는 하루 한 번이고, 새로고침해도 이어진다", a
   await page.waitForSelector("text=복사했어요");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.match(copied, /AI가게\d+ 대신 .+ 꽝/);
-  assert.match(copied, /3승 1패/);
+  assert.match(copied, /겹친 곳 0곳.+3승 1패/);
   await press(page, "reset");
   assert.ok(await page.locator("[data-a=start]").isVisible());
 });
@@ -139,11 +139,21 @@ for (const [width, height] of [
   });
 }
 
-test("데이터를 받지 못하면 무엇을 할지 알려 준다", async (t) => {
+test("자료를 받지 못하거나 비어 있으면 까닭에 맞게 알려 준다", async (t) => {
   const page = await open(t);
   await page.route("**/data.json", (route) => route.abort());
   await page.reload();
-  await page.waitForSelector("text=새로고침해 주세요");
+  await page.waitForSelector("text=인터넷 연결을 확인");
+  await page.unroute("**/data.json");
+  await page.route("**/data.json", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.reload();
+  await page.waitForSelector("text=인터넷 문제는 아니니");
+  await page.unroute("**/data.json");
+  const empty = JSON.stringify({ ...data, anchors: [], old: [], pool: [] });
+  await page.route("**/data.json", (route) => route.fulfill({ contentType: "application/json", body: empty }));
+  await page.reload();
+  await press(page, "start");
+  await page.waitForSelector("text=이번 주 자료에 뽑을 가게가 없어요");
 });
 
 test("자바스크립트가 없어도 무슨 앱인지 읽을 수 있다", async (t) => {
