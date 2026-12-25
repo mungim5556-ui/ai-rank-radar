@@ -161,6 +161,22 @@ test("AI마다 몇 번째로 말했는지 보여 주고, 버튼이 한 화면에
   }
 });
 
+test("처음부터를 누르면 한 번 더 묻는다", async (t) => {
+  const page = await open(t, { viewport: { width: 320, height: 568 } });
+  await start(page, "eat");
+  await openCapsule(page);
+  const title = await page.locator("h2").innerText();
+  await press(page, "ask");
+  assert.match(await text(page), /오늘 뽑은 것을 지울까요/);
+  assert.equal(await overflows(page), false);
+  await press(page, "keep");
+  assert.equal(await page.locator("h2").innerText(), title);
+  assert.equal(await page.locator("nav li").count(), 4);
+  await press(page, "ask");
+  await press(page, "reset");
+  await page.waitForSelector("[data-a=start]");
+});
+
 for (const [width, height] of [
   [360, 640],
   [390, 844],

@@ -33,7 +33,7 @@ function progress() {
     if (i === state.stops.length) return `<li class="on" aria-label="지금 캡슐">!</li>`;
     return `<li aria-label="아직 모르는 캡슐">?</li>`;
   });
-  return `<nav aria-label="오늘의 캡슐"><ol>${items.join("")}</ol><button class="text" data-a="reset">처음부터</button></nav>`;
+  return `<nav aria-label="오늘의 캡슐"><ol>${items.join("")}</ol><button class="text" data-a="ask">처음부터</button></nav>`;
 }
 
 /** 이번 주에 AI가 처음 말해서 뽑기에서 빠진 가게 */
@@ -260,6 +260,17 @@ const actions = {
       () => (button.textContent = "복사했어요"),
       () => (button.textContent = "복사가 막혀 있어요. 화면을 캡처해 주세요"),
     );
+  },
+  /** 잘못 눌러 오늘 뽑은 것이 사라지지 않게 한 번 더 묻는다. */
+  ask() {
+    const nav = app.querySelector("nav");
+    const before = nav.innerHTML;
+    nav.innerHTML = `<b role="alert">오늘 뽑은 것을 지울까요?</b><span class="row"><button class="text" data-a="reset">지우기</button><button class="text" data-a="keep">계속하기</button></span>`;
+    actions.keep = () => {
+      nav.innerHTML = before;
+      nav.querySelector("button").focus();
+    };
+    nav.querySelector("[data-a=keep]").focus();
   },
   reset() {
     state = newDay(state.theme, data);

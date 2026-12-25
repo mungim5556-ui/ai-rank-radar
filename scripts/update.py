@@ -1,6 +1,7 @@
 """매주 한 번 돌려 site/data.json을 새로 만든다.
 
-  python3 scripts/update.py
+  python3 scripts/update.py          진짜 자료. GenRank API 키가 있어야 한다.
+  python3 scripts/update.py --fake   지어낸 가게(scripts/fake.py). 키도 인터넷도 필요 없다.
 
 받아 오는 것
   GenRank API v2       을지로 카페·맛집 질문 6개의 이번 주 답변 (환경 변수 GENRANK_API_KEY)
@@ -213,17 +214,12 @@ def roads(spots):
     return out
 
 
-def main():
-    verbose = "--verbose" in sys.argv
-    stock = json.load(open(ROOT / "data/base.json"))
+def build(stock, gen, files, verbose=False):
+    """받아 온 자료를 걸러 data.json에 담을 내용을 만든다. 가게가 너무 적으면 멈춘다."""
     rows = [dict(zip(stock["fields"], r)) for r in stock["shops"]]
     names, heads, prefixes = (set(stock["chains"][k]) for k in ("names", "heads", "prefixes"))
     prefixes = tuple(prefixes)
     old_names = {(o[0], o[3]) for o in stock["old"]}
-    with concurrent.futures.ThreadPoolExecutor(5) as ex:
-        gen = ex.submit(fetch_genrank)
-        files = list(ex.map(fetch_license, LICENSES))
-        gen = gen.result()
     licensed, day = open_shops(files, {a: tuple(at) for a, at in stock["spots"].items()})
 
     heard = read_answers(gen)
@@ -241,13 +237,17 @@ def main():
         return key in names or key[:4] in heads or key.startswith(prefixes) or bool(BRAND.search(key))
 
     alias = {norm(reg) for _, reg in ALIAS.values()}  # 같은 상호로 다른 주소에 있으면 이전한 가게일 수 있다
-    pool, news, dropped, seen = [], {}, collections.Counter(), set()
+    pool, news, dropped, seen, around = [], {}, collections.Counter(), set(), 0
     for r in rows:
         k = r["kind"]
-        if SKIP_NAME.search(r["name"]) or (r["name"], r["addr"]) in old_names or (r["key"], r["addr"]) in seen:
+        if not any(meters(x["at"], r["at"]) <= NEAR and (k == "sight" or x["kind"] == k) for x in anchors):
             continue
-        near = [x for x in anchors if meters(x["at"], r["at"]) <= NEAR and (k == "sight" or x["kind"] == k)]
-        if not near:
+        around += 1
+        if SKIP_NAME.search(r["name"]):
+            dropped["식당이 아닌 이름"] += 1
+            continue
+        if (r["name"], r["addr"]) in old_names or (r["key"], r["addr"]) in seen:
+            dropped["겹치는 등록"] += 1
             continue
         seen.add((r["key"], r["addr"]))
         name, cat = r["name"], r["small"]
@@ -260,6 +260,7 @@ def main():
                 continue
             lic = lic[0]
             if lic["id"] in seen:
+                dropped["겹치는 등록"] += 1
                 continue
             seen.add(lic["id"])
             keys.add(lic["key"])
@@ -286,15 +287,30 @@ def main():
 
     count = collections.Counter([p[1] for p in pool] + [a["kind"] + "_anchors" for a in anchors])
     print("GenRank", heard["week"], "주, 인허가", day, "기준")
-    print("후보", dict(count), "백년가게", len(old), "뺀 가게", dict(dropped), "그중 이번 주에 새로", len(news), "위치를 못 찾은 기준점", len(lost))
+    print("기준점 근처 가게", around, "후보", dict(count), "백년가게", len(old), "뺀 가게", dict(dropped), "그중 이번 주에 새로", len(news), "위치를 못 찾은 기준점", len(lost))
     if verbose:
         print("기준점", [(x["name"], len(x["ai"]), x["addr"]) for x in anchors], "\n못 찾음", lost)
     short = [k for k, n in AT_LEAST.items() if count.get(k, 0) < n]
     if short:
         sys.exit("가게가 너무 적어서 멈춤: " + ", ".join(short))
-    json.dump(dict(week=heard["week"], checked=day, models=heard["models"], center=CENTER,
-                   answers=heard["answers"], said=sorted(map(code, said.names)), news=sorted(news.values()),
-                   anchors=anchors, old=old, pool=pool, roads=roads(stock["spots"])), open(ROOT / "site/data.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    return dict(week=heard["week"], checked=day, models=heard["models"], center=CENTER,
+                answers=heard["answers"], said=sorted(map(code, said.names)), news=sorted(news.values()),
+                anchors=anchors, old=old, pool=pool, roads=roads(stock["spots"]))
+
+
+def main():
+    if "--fake" in sys.argv:
+        from fake import Town
+        town = Town()
+        inputs = town.stock(), town.answers, [town.licences]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(5) as ex:
+            gen = ex.submit(fetch_genrank)
+            files = list(ex.map(fetch_license, LICENSES))
+            inputs = json.load(open(ROOT / "data/base.json")), gen.result(), files
+    data = build(*inputs, verbose="--verbose" in sys.argv)
+    with open(ROOT / "site/data.json", "w") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 
 
 if __name__ == "__main__":
