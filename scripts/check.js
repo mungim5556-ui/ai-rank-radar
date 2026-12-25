@@ -5,7 +5,7 @@
 // 하나라도 이상하면 멈춘다. 그러면 새 자료는 올라가지 않고 지난번 화면이 그대로 남는다.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { THEME, draw, finish, isDone, minutes, newDay, overlaps } from "../site/js/course.js";
+import { NEAR, THEME, dist, draw, finish, isDone, isOpen, newDay, overlaps } from "../site/js/course.js";
 
 const data = JSON.parse(readFileSync(new URL("../site/data.json", import.meta.url)));
 const DAYS = 300;
@@ -14,16 +14,18 @@ for (const [id, theme] of Object.entries(THEME)) {
   for (const hour of [12, 18]) {
     for (let i = 0; i < DAYS; i++) {
       const day = newDay(id, data);
-      draw(day, data, hour); // 다시 뽑기까지 쓴 날
+      const now = new Date(2027, 0, 1 + (i % 28), hour); // 요일마다 쉬는 곳이 다르다
+      draw(day, data, now); // 다시 뽑기까지 쓴 날
       while (!isDone(day)) {
-        assert.ok(draw(day, data, hour), `${theme.name}: 뽑을 가게가 떨어졌다`);
+        assert.ok(draw(day, data, now), `${theme.name}: 뽑을 가게가 떨어졌다`);
         finish(day, true);
       }
       const shops = day.stops.map((s) => s.pick.name);
       assert.equal(new Set(shops).size, theme.slots().length, `${theme.name}: 캡슐이 모자라거나 겹친다`);
       assert.equal(overlaps(day, data), 0, `${theme.name}: AI가 말한 가게가 나왔다`);
       for (const { anchor, pick } of day.stops) {
-        assert.ok(!anchor || minutes(anchor.at, pick.at) <= 5, `${theme.name}: 출발점에서 5분보다 멀다`);
+        if (anchor) assert.ok(dist(anchor.at, pick.at) <= NEAR + 2, `${theme.name}: 출발점에서 5분보다 멀다`);
+        else assert.ok(isOpen(pick, now), `${theme.name}: 오늘 쉬는 곳이 나왔다`);
       }
     }
   }

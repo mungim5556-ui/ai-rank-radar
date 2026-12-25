@@ -24,10 +24,6 @@ OLD = {
 }
 MEAL = {"한식", "중식", "일식", "서양식", "동남아시아", "기타 외국식", "기타 간이"}
 SKIP = re.compile(r"구내식당|뷔페|기사식당|출장|도시락|아이스크림|빵|떡|한과|토스트|피자|버거|치킨")
-# 구경 업종은 길에서 볼 수 있는 1층 가게만 쓴다. (위층 "서점"은 출판사 사무실인 경우가 많다)
-SIGHT = {"서점", "사진기/기타 광학기기 소매업", "문구/회화용품 소매업", "장난감 소매업", "중고 상품 소매업",
-         "악기 소매업", "음반/비디오물 소매업", "전기용품/조명장치 소매업", "철물/공구 소매업"}
-SIGHT_NAME = re.compile(r"서점|책|북|문구|카메라|완구|토이|장난감|레코드|음반|악기|기타|조명|철물|공구|좌판")
 
 
 def kind(r):
@@ -35,8 +31,6 @@ def kind(r):
         return "cafe"
     if r["big"] == "음식" and r["mid"] in MEAL and not SKIP.search(r["small"]):
         return "meal"
-    if r["small"] in SIGHT and r["floor"] in ("", "1") and SIGHT_NAME.search(r["name"]):
-        return "sight"
 
 
 def main():

@@ -4,6 +4,10 @@ export const NAME = { meal: "밥", snack: "분식", cafe: "카페", sight: "구�
 
 /** 기준점에서 이 거리(m) 안에서 뽑는다. 걸어서 5분쯤이다. scripts/update.py의 NEAR와 같다. */
 export const NEAR = 260;
+/** 구경할 곳은 지금 자리에서 이 거리(m) 안에서 뽑는다. 걸어서 12분쯤이다. */
+export const WALK = 600;
+/** 날짜가 정해진 공휴일. 설날과 추석처럼 해마다 바뀌는 날은 알지 못한다. */
+const HOLIDAYS = ["1-1", "3-1", "5-5", "6-6", "8-15", "10-3", "10-9", "12-25"];
 
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 export const shuffle = (list) =>
@@ -79,16 +83,28 @@ export const newDay = (theme, data) => ({
 });
 
 const toShop = ([name, , cat, addr, floor, lat, lon]) => ({ name, cat, addr, floor, at: [lat, lon] });
+
+/** 구경할 곳이 지금 열려 있을 만한가. 전시와 박물관은 저녁 6시쯤 닫아서 오후 5시까지만 뽑는다. */
+export function isOpen(place, now) {
+  if (place.night) return true;
+  const holiday = HOLIDAYS.includes(`${now.getMonth() + 1}-${now.getDate()}`);
+  return now.getHours() < 17 && !(place.off ?? []).some((d) => (d === 7 ? holiday : d === now.getDay()));
+}
+
 const nearest = (from, list) => [...list].sort((a, b) => dist(from, a.at) - dist(from, b.at)).slice(0, 5);
 
 /** 이 종류의 캡슐에 넣을 { anchor, pick }. 뽑을 가게가 없으면 null이다. */
-function pickFor(slot, state, data, hour, reuseAnchor) {
+function pickFor(slot, state, data, now, reuseAnchor) {
   const unused = (shop) => !state.used.includes(shop.name);
 
   if (slot === "sight") {
-    // GenRank의 동네 데이터에 구경할 만한 업종이 없어서, 지금 자리에서 가까운 곳 중에 뽑는다.
-    const shops = data.pool.filter((p) => p[1] === "sight").map(toShop);
-    const pick = pickOne(nearest(state.at, shops.filter(unused)));
+    // GenRank의 동네 데이터에 구경할 만한 업종이 없어서, 지금 자리에서 걸어갈 만한 곳 중에 뽑는다.
+    const open = data.play.filter((p) => unused(p) && isOpen(p, now));
+    const close = open.filter((p) => dist(state.at, p.at) <= WALK);
+    const list = close.length ? close : nearest(state.at, open);
+    // 오늘 이미 전시를 봤으면 다른 종류를 먼저 고른다.
+    const fresh = list.filter((p) => !state.stops.some((s) => s.pick.cat === p.cat));
+    const pick = pickOne(fresh.length ? fresh : list);
     return pick ? { anchor: null, pick } : null;
   }
 
@@ -96,7 +112,7 @@ function pickFor(slot, state, data, hour, reuseAnchor) {
   let shops = data.pool.filter((p) => p[1] === kind && (slot !== "snack" || p[2].includes("분식"))).map(toShop);
   if (slot === "meal") {
     // 백년가게도 같은 통에 섞는다. 맥줏집인 곳은 오후 5시부터 나온다.
-    const open = data.old.filter((p) => p[1] === "식사" || hour >= 17);
+    const open = data.old.filter((p) => p[1] === "식사" || now.getHours() >= 17);
     shops.push(...open.map((p) => ({ ...toShop(p), old: true })));
   }
   shops = shops.filter(unused);
@@ -112,12 +128,12 @@ function pickFor(slot, state, data, hour, reuseAnchor) {
  * 다음 캡슐을 뽑아 state.now에 넣는다. 더 뽑을 곳이 없으면 false를 돌려준다.
  * AI가 추천한 가게가 적은 주에는 같은 출발점을 한 번 더 쓰고, 그래도 없으면 다른 종류의 캡슐로 바꾼다.
  */
-export function draw(state, data, hour = new Date().getHours()) {
+export function draw(state, data, now = new Date()) {
   const wanted = state.slots[state.stops.length];
   const others = Object.keys(NAME).filter((slot) => slot !== wanted);
   for (const slot of [wanted, ...others]) {
     for (const reuseAnchor of [false, true]) {
-      const found = pickFor(slot, state, data, hour, reuseAnchor);
+      const found = pickFor(slot, state, data, now, reuseAnchor);
       if (!found) continue;
       state.slots[state.stops.length] = slot;
       state.now = { slot, ...found };

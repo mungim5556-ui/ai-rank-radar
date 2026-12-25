@@ -13,7 +13,7 @@ QUESTIONS = {
     "places-dining-chinese": "을지로 중식 맛집 추천해 줘",
     "places-cafes": "을지로 카페 추천해 줘",
 }
-SMALL = {"meal": "국수/칼국수", "cafe": "카페", "sight": "문구/회화용품 소매업"}
+SMALL = {"meal": "국수/칼국수", "cafe": "카페"}
 
 
 def at(east, south):
@@ -25,6 +25,12 @@ def licence(name, addr, state="영업/정상", kind="한식"):
     """서울시 인허가 자료의 한 줄"""
     return {"관리번호": name + addr, "사업장명": name, "업태구분명": kind, "영업상태명": state,
             "도로명주소": f"서울특별시 중구 {addr}, 1층 (가짜동)", "데이터갱신일자": DAY + " 00:00:00"}
+
+
+def culture(name, addr, at, rest="매주 월요일", kind="미술관/갤러리", url="https://example.com"):
+    """서울시 문화공간 정보의 한 줄"""
+    return {"주제분류": kind, "문화시설명": name, "주소": f"서울특별시 중구 {addr}, 2층", "위도": str(at[0]), "경도": str(at[1]),
+            "홈페이지": url, "휴관일": rest}
 
 
 def answer(said, earlier=(), slug="places-dining", week=WEEK):
@@ -44,6 +50,7 @@ class Town:
 
     def __init__(self):
         self.spots, self.shops, self.licences = {}, [], []
+        self.culture, self.games, self.checked = [], [], []
         self.old, self.chains = [], dict(names=["가짜체인"], heads=[], prefixes=[])
         for road, off in enumerate((-300, 0, 300), 1):
             for n in range(1, 41):
@@ -63,8 +70,10 @@ class Town:
                 self.add(f"가짜분식 {i + 1}", addr, small="김밥/만두/분식")
             if i % 2:
                 self.add(f"가짜카페 {i + 1}", addr, "cafe")
-            if i % 9 == 0:
-                self.add(f"가짜문구 {i + 1}", addr, "sight")
+            if i % 24 == 5:
+                self.culture.append(culture(f"가짜전시장 {i + 1}", addr, self.spots[addr]))
+            if i % 24 == 17:
+                self.games.append(licence(f"가짜오락실 {i + 1}", addr))
         for i, addr in enumerate(list(self.spots)[1:200:70], 1):
             self.add(f"가짜들킨집 {i}", addr)
 
@@ -78,11 +87,10 @@ class Town:
             answer({x: pick(cafe, a) for a, x in enumerate(AI)}, cafe, "places-cafes")]
 
     def add(self, name, addr, kind="meal", small=None, state="영업/정상", licensed="한식"):
-        """가게 하나를 상가정보와 인허가 자료에 넣는다. 구경 가게는 인허가 업종이 아니다."""
+        """가게 하나를 상가정보와 인허가 자료에 넣는다."""
         key = name.replace(" ", "")
         self.shops.append([name, key, key, kind, small or SMALL[kind], "1", addr, self.spots[addr]])
-        if kind != "sight":
-            self.licences.append(licence(name, addr, state, licensed))
+        self.licences.append(licence(name, addr, state, licensed))
 
     def stock(self):
         """data/base.json과 같은 모양"""

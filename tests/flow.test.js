@@ -161,6 +161,30 @@ test("AI마다 몇 번째로 말했는지 보여 주고, 버튼이 한 화면에
   }
 });
 
+test("구경할 곳은 쉬는 날과 홈페이지를 알려 주고, 저녁에는 전시가 나오지 않는다", async (t) => {
+  const page = await open(t);
+  for (const [now, kind] of [
+    ["2026-01-08T13:00:00", "전시"], // 전시만 남긴 목요일 낮
+    ["2026-01-08T19:00:00", "오락실·뽑기방"],
+  ]) {
+    const night = kind !== "전시";
+    const body = JSON.stringify({ ...data, play: data.play.filter((p) => night || p.cat === kind) });
+    await page.route("**/data.json", (route) => route.fulfill({ contentType: "application/json", body }));
+    await page.clock.setFixedTime(new Date(now));
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await start(page, "walk");
+    await openCapsule(page);
+    assert.match(await page.locator("h2").innerText(), new RegExp(kind));
+    assert.equal(/쉬는 날: 월요일, 공휴일/.test(await text(page)), !night);
+    const box = await page.locator("[data-a=open]").boundingBox();
+    assert.ok(box.y + box.height <= 640, `버튼 끝 ${Math.round(box.y + box.height)}px`);
+    await press(page, "open");
+    assert.equal(await page.locator('a[href="https://example.com"]').count(), night ? 0 : 1);
+    await page.unroute("**/data.json");
+  }
+});
+
 test("처음부터를 누르면 한 번 더 묻는다", async (t) => {
   const page = await open(t, { viewport: { width: 320, height: 568 } });
   await start(page, "eat");
@@ -206,7 +230,7 @@ test("자료를 받지 못하거나 비어 있으면 까닭에 맞게 알려 준
   await page.reload();
   await page.waitForSelector("text=인터넷 문제는 아니니");
   await page.unroute("**/data.json");
-  const empty = JSON.stringify({ ...data, anchors: [], old: [], pool: [] });
+  const empty = JSON.stringify({ ...data, anchors: [], old: [], pool: [], play: [] });
   await page.route("**/data.json", (route) => route.fulfill({ contentType: "application/json", body: empty }));
   await page.reload();
   await press(page, "start");

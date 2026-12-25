@@ -13,7 +13,10 @@ import { join } from "node:path";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const ROOT = new URL("../", import.meta.url).pathname;
-const SEED = Number(process.argv[2] ?? 5360);
+const SEED = Number(process.argv[2] ?? 27755);
+// 구경할 곳은 요일과 시각에 따라 달라져서, 자료를 받은 날 낮으로 고정한다
+const { checked } = JSON.parse(readFileSync(new URL("../site/data.json", import.meta.url)));
+const NOW = new Date(`${checked}T13:00:00`);
 const FPS = 30;
 const PHONE = [390, 924];
 const TYPES = { html: "text/html", css: "text/css", js: "text/javascript", json: "application/json" };
@@ -85,6 +88,7 @@ async function photos(browser, url) {
     deviceScaleFactor: 2,
     reducedMotion: "reduce",
   });
+  await page.clock.setFixedTime(NOW);
   await page.addInitScript(prepare, { seed: SEED, stepped: false });
   await page.goto(url);
   const press = (action) => page.click(`[data-a=${action}]`);
@@ -106,7 +110,7 @@ async function photos(browser, url) {
     if (await page.locator("[data-a=cross]").count()) await press("cross");
     await press("hint");
     await press("open");
-    await press(i === 2 ? "bad" : "good");
+    await press("good"); // 가 보지 않은 가게에 꽝을 줄 수는 없다
   }
   await page.setViewportSize({ width: 390, height: PHONE[1] });
   await shot("4-map");
@@ -120,6 +124,7 @@ async function photos(browser, url) {
 async function film(browser, url) {
   const dir = mkdtempSync(join(tmpdir(), "capture-"));
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await page.clock.setFixedTime(NOW);
   await page.addInitScript(prepare, { seed: SEED, stepped: true });
   await page.goto(url + "stage.html");
   const app = page.frames().find((f) => f !== page.mainFrame());
@@ -193,9 +198,8 @@ async function film(browser, url) {
   await say("대박 아니면 꽝", "가 본 다음에 남겨요.");
   await frame(1.6);
 
-  let judged = "good";
   for (let i = 1; i < 4; i++) {
-    await press(judged, 0.45, "다음에 뭐가<br>나올지는<br>몰라요", "그래서 재밌어요.");
+    await press("good", 0.45, "다음에 뭐가<br>나올지는<br>몰라요", "그래서 재밌어요.");
     if (await app.locator("[data-a=cross]").count()) {
       await frame(0.9);
       await press("cross", 1.2);
@@ -208,11 +212,10 @@ async function film(browser, url) {
     await frame(0.9);
     await press("open", 0.45);
     await frame(1);
-    judged = i === 2 ? "bad" : "good";
   }
 
   await press(
-    judged,
+    "good",
     2.2,
     "하루가 끝나면<br>지도로 봐요",
     "굵은 선은 내가 간 길,<br>점선은 AI가 추천한 가게를 이은 길이에요.",

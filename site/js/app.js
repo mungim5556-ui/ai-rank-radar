@@ -22,6 +22,15 @@ function floorTip(floor) {
   return +floor > 1 ? `${floor}층으로 올라가세요.<br>` : "";
 }
 
+/** 구경할 곳이 쉬는 날. 자료에 없으면 확인해 보라고 알린다. */
+function restDays({ night, off }) {
+  if (night || off?.length === 0) return "";
+  if (!off) return `<p class="small mid">쉬는 날은 자료에 없어요. 가기 전에 지도에서 확인해 보세요.</p>`;
+  const days = off.filter((d) => d < 7).map((d) => "일월화수목금토"[d]);
+  const rest = [days.length ? `${days.join("·")}요일` : "", off.includes(7) ? "공휴일" : ""].filter(Boolean);
+  return `<p class="small mid">쉬는 날: ${rest.join(", ")}</p>`;
+}
+
 /** 비교표에서 가장 긴 낱말이 한 줄에 들어가는 글자 크기 */
 const nameSize = (name) =>
   Math.max(14, Math.min(20, Math.floor(123 / Math.max(...name.split(" ").map((w) => w.length)))));
@@ -67,9 +76,10 @@ ${news()}<details class="small"><summary>어떻게 뽑나요?</summary><ul>
 <li>AI 6개에게 “을지로 맛집 추천해 줘” 같은 질문을 매주 물어본 기록을 써요. 2개 이상이 말한 가게가 출발점이에요. “2번째로 말함”은 답변에 나온 차례일 뿐, 맛있는 순위가 아니에요.</li>
 <li>그 근처 걸어서 5분쯤 되는 곳에서 뽑아요. 최근 4주 AI 답변 ${data.answers}개에 나온 가게 이름 ${data.said.length}개와 체인점은 뺐어요.</li>
 <li>아주 가끔 정부가 지정한 백년가게가 나와요. 운이 좋은 날이에요.</li>
-<li>식당과 카페는 서울시 인허가 자료(${esc(data.checked)})에서 영업 중인 곳만 남겼어요. 쉬는 날이나 구경 가게가 문을 열었는지는 알 수 없어요.</li>
+<li>식당과 카페는 서울시 인허가 자료(${esc(data.checked)})에서 영업 중인 곳만 남겼어요. 쉬는 날은 알 수 없어요.</li>
+<li>구경은 서울시에 등록된 전시 공간과 박물관, 영업 중인 오락실과 가챠샵 같은 ${data.play.length}곳에서 뽑아요. 오늘 쉬는 곳은 빼지만, 전시를 바꾸느라 닫는 날도 있어요.</li>
 <li>AI가 말하지 않았다고 한적하거나 맛있다는 뜻은 아니에요. 그건 가 봐야 알아요.</li>
-</ul><p>${source()}, 소상공인시장진흥공단 상가정보, 서울시 음식점 인허가 정보, 중소벤처기업부 백년가게.</p></details>`;
+</ul><p>${source()}, 소상공인시장진흥공단 상가정보, 서울시 음식점·게임제공업 인허가 정보와 문화공간 정보, 중소벤처기업부 백년가게.</p></details>`;
   },
 
   ai() {
@@ -94,7 +104,7 @@ ${cross}</div>
 
   bonus: () => `${progress()}
 <h2 tabindex="-1">구경 캡슐이<br>나왔어요</h2>
-<p>구경할 가게는 AI에게 물어본 기록이 없어서 바로 열어요.</p>
+<p>구경할 곳은 AI에게 물어본 기록이 없어서 바로 열어요.</p>
 <div class="ball">${capsule()}</div>
 <button data-a="hint" class="push">캡슐 열기</button>`,
 
@@ -102,14 +112,14 @@ ${cross}</div>
     const { anchor, pick, slot } = state.now;
     const title = anchor
       ? `${esc(anchor.name)}에서<br>꺾어서 ${minutes(anchor.at, pick.at)}분, ${NAME[slot]}`
-      : `여기서 걸어서<br>${minutes(state.at, pick.at)}분, 구경`;
+      : `여기서 걸어서<br>${minutes(state.at, pick.at)}분, ${esc(pick.cat)}`;
     const way = `지금 자리에서 ${direction(state.at, pick.at)}쪽${anchor ? `으로 약 ${minutes(state.at, pick.at)}분` : "이에요"}`;
     const far = state.stops.length ? "" : `<p class="small mid">멀리 있다면 도착한 셈 치고 눌러 보세요.</p>`;
     return `${progress()}
 <h2 tabindex="-1">${title}</h2>
 ${plate(pick.addr)}
 <p class="way">이 번호판을 찾으면 이름이 열려요.<br>${floorTip(pick.floor)}${way}</p>
-<div class="push"><button data-a="open">도착했어요</button></div>
+${anchor ? "" : restDays(pick)}<div class="push"><button data-a="open">도착했어요</button></div>
 ${far}
 ${link(naverMap("서울 " + pick.addr), "지도에서 길 찾기", ' class="btn white"')}
 <div class="row">
@@ -123,7 +133,7 @@ ${link(naverMap("서울 " + pick.addr), "지도에서 길 찾기", ' class="btn 
     const proof = anchor
       ? `<p class="way">AI라면 ${esc(anchor.name)}에 갔을 거예요</p>
 <p class="small mid">최근 4주 AI 답변 ${data.answers}개에 없던 이름이에요.</p>`
-      : `<p class="small mid">구경할 가게는 AI에게 물어본 기록이 없어요.</p>`;
+      : `<p class="small mid">구경할 곳은 AI에게 물어본 기록이 없어요.${pick.url ? `<br>${link(esc(pick.url), "지금 무엇을 하는지 보기")}` : ""}</p>`;
     return `${progress()}
 <h2 tabindex="-1">오늘은 여기예요</h2>
 <div class="board pop">

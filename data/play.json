@@ -1,0 +1,43 @@
+[
+  {
+    "name": "서울영화센터",
+    "cat": "영화관",
+    "addr": "마른내로 38",
+    "floor": "",
+    "at": [37.56416, 126.99211],
+    "off": [1],
+    "url": "https://www.seoulfilmcenter.com/",
+    "source": "https://mediahub.seoul.go.kr/archives/2018700",
+    "checked": "2026-12-25"
+  },
+  {
+    "name": "코소 갤러리",
+    "cat": "전시",
+    "addr": "창경궁로5길 32",
+    "floor": "3",
+    "off": [1, 2],
+    "url": "",
+    "source": "https://supple.kr/news/cmxqmjizqaiehd36icvl3c8lf",
+    "checked": "2026-12-25"
+  },
+  {
+    "name": "엔에이",
+    "cat": "전시",
+    "addr": "창경궁로5길 27",
+    "floor": "2",
+    "off": [1, 2, 3],
+    "url": "",
+    "source": "https://supple.kr/news/cmxqmjizqaiehd36icvl3c8lf",
+    "checked": "2026-12-25"
+  },
+  {
+    "name": "스페인책방",
+    "cat": "책방",
+    "addr": "퇴계로36길 29",
+    "floor": "",
+    "off": [0],
+    "url": "https://www.instagram.com/spainbookshop",
+    "source": "https://data.seoul.go.kr/dataList/OA-22707/F/1/datasetView.do",
+    "checked": "2026-12-25"
+  }
+]

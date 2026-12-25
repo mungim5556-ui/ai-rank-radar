@@ -9,8 +9,9 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+import play
 import update
-from fake import Town, answer, licence
+from fake import Town, answer, culture, licence
 
 
 class Names(unittest.TestCase):
@@ -64,7 +65,34 @@ class Answers(unittest.TestCase):
 
 def build(town):
     with contextlib.redirect_stdout(io.StringIO()):
-        return update.build(town.stock(), town.answers, [town.licences])
+        return update.build(town.stock(), town.answers, [town.licences], town.culture, town.games, town.checked)
+
+
+class Bars(unittest.TestCase):
+    def test_bars_registered_as_restaurants(self):
+        for name, cat, floor, bar in (
+            ("을지로 브이", "경양식", "4", True), ("맥파이 을지로점", "경양식", "4", True), ("동아골뱅이", "한식", "1", True), ("오하이요 을지로3가점", "일식 회/초밥", "1", True), ("수상한이름", "한식", "2", True),
+            ("수상한이름", "한식", "1", False), ("을지식당", "식당", "3", False), ("우정함박", "경양식", "2", False),
+            ("도우큐먼트", "경양식", "", False), ("위층훠궈", "마라탕/훠궈", "2", False),
+        ):
+            self.assertEqual(update.is_bar(name, cat, floor), bar, name)
+
+
+class Play(unittest.TestCase):
+    def test_rest_days(self):
+        for text, days in {
+            "매주 월요일, 1월 1일, 설날(당일), 추석(당일)": [1], "일요일 및 법정공휴일": [0, 7], "매주 토,일,월,화": [0, 1, 2, 6],
+            "일요일 포함 공휴일 휴관": [0, 7], "연중무휴": [], "정보없음": None, "없음": None, "전시 일정 별 상이": None,
+        }.items():
+            self.assertEqual(play.closed(text), days, text)
+
+    def test_address_and_floor(self):
+        for text, want in {
+            "서울특별시 중구 을지로3가 수표로 58-1 3F": ("수표로 58-1", "3"), "중구 을지로 122, 1층 (을지로3가)": ("을지로 122", "1"),
+            "종로구 종로12길 9, 영신빌딩 1,2층 (관철동)": ("종로12길 9", "1"), "종로구 청계천로 55 지하1층": ("청계천로 55", "지"),
+            "중구 을지로 지하 42, 을지로입구역": (None, ""), "중구 남대문로1가 9": (None, ""),
+        }.items():
+            self.assertEqual(play.address(text), want, text)
 
 
 class Build(unittest.TestCase):
@@ -84,13 +112,16 @@ class Build(unittest.TestCase):
         add("문닫은집", state="폐업")
         add("한잔하는집", licensed="호프/통닭")
         add("가짜체인")
+        add("시험펍")
+        add("알수없는이름", small="경양식")  # 술집은 경양식으로 허가받는 일이 많다
+        add("시험돈까스", small="경양식")
         add("시험푸드시스템")
         add("책파는커피집")
         town.shops.append(["허가없는집", "허가없는집", "허가없는집", "meal", "한식", "1", self.HERE, town.spots[self.HERE]])
         town.spots["먼길 1"] = [update.CENTER[0] + 0.02, update.CENTER[1]]
         town.add("먼집", "먼길 1")
-        added = {s[0] for s in town.shops[-9:]}
-        self.assertEqual(self.pool(town) & added, {"멀쩡한집"})
+        added = {s[0] for s in town.shops[-12:]}
+        self.assertEqual(self.pool(town) & added, {"멀쩡한집", "시험돈까스"})
 
     def test_what_ais_said_never_comes_out(self):
         town = Town()
@@ -103,8 +134,30 @@ class Build(unittest.TestCase):
     def test_candidates_are_within_five_minutes(self):
         data = build(Town())
         for name, kind, _, _, _, *at in data["pool"]:
-            near = [a for a in data["anchors"] if kind in ("sight", a["kind"]) and update.meters(a["at"], at) <= update.NEAR + 2]
+            near = [a for a in data["anchors"] if kind == a["kind"] and update.meters(a["at"], at) <= update.NEAR + 2]
             self.assertTrue(near, name)
+
+    def test_places_to_play(self):
+        """구경할 곳: 권할 만한 종류이고, 영업 중이고, 걸어갈 만하고, 번호판이 있는 곳만 남는다."""
+        town = Town()
+        here, at = self.HERE, town.spots[self.HERE]
+        far = [update.CENTER[0] + 0.02, update.CENTER[1]]
+        town.culture = [
+            culture("좋은전시장", here, at, rest="매주 일?월요일, 법정공휴일"),
+            culture("전태일기념관", here, at, kind="박물관/기념관"),
+            culture("대관하는곳", here, at, kind="기타"),
+            culture("연극하는곳", here, at, kind="공연장"),
+            culture("먼전시장", here, far),
+            culture("자리모르는곳", here, ["37.57~2", at[1]])]
+        town.games = [licence("좋은오락실", here), licence("좋은 가챠샵", here), licence("닫은오락실", here, "폐업"),
+                      licence("역안오락실", here.replace(" ", " 지하 "))]
+        town.checked = [dict(name="좋은책방", cat="책방", addr=here, floor="", off=[0], url="")]
+        with mock.patch.dict(update.AT_LEAST, sight=1):
+            found = {p["name"]: p for p in build(town)["play"]}
+        self.assertEqual(set(found), {"좋은전시장", "좋은오락실", "좋은 가챠샵", "좋은책방"})
+        self.assertEqual((found["좋은전시장"]["off"], found["좋은전시장"]["floor"]), ([0, 1, 7], "2"))
+        self.assertEqual(found["좋은 가챠샵"]["cat"], "가챠샵")
+        self.assertTrue(found["좋은오락실"]["night"])
 
     def test_too_few_shops_keeps_last_week(self):
         """가게가 모자라면 멈추고, 지난주에 만든 파일을 건드리지 않는다."""

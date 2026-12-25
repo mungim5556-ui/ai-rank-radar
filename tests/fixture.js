@@ -23,8 +23,17 @@ const pool = grid.flatMap(([x, y], i) => [
   row(`밥집${i}`, "meal", "한식", i, [x + 40, y + 30]),
   row(`분식${i}`, "meal", "김밥/만두/분식", i, [x - 40, y + 60]),
   row(`카페${i}`, "cafe", "카페", i, [x + 70, y - 50]),
-  row(`${i}번째 아주긴이름의구경가게`, "sight", "철물/공구 소매업", i, [x - 80, y - 20]),
 ]);
+
+/** 전시는 월요일과 공휴일에 쉬고, 오락실은 쉬는 날이 없다. */
+const play = grid.map(([x, y], i) => ({
+  name: `${i}번째 아주긴이름의구경할곳`,
+  cat: i % 2 ? "오락실·뽑기방" : "전시",
+  addr: `구경길 ${i + 1}`,
+  floor: String(i % 4),
+  at: at(x - 80, y - 20),
+  ...(i % 2 ? { night: true } : { off: [1, 7], url: "https://example.com" }),
+}));
 
 export const data = {
   week: "2026-01-04",
@@ -40,6 +49,7 @@ export const data = {
   anchors,
   old: [["오래된맥주", "저녁", "생맥주", "시험길 99", "1", ...at(10, 10)]],
   pool,
+  play,
   roads: [
     ["시험로", [-600, 0, 0, 0, 600, 0]],
     ["청계천로", [-600, -300, 600, -300]],

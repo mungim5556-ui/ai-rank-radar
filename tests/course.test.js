@@ -4,10 +4,12 @@ import {
   NEAR,
   THEME,
   direction,
+  WALK,
   dist,
   draw,
   finish,
   isDone,
+  isOpen,
   minutes,
   nameCode,
   newDay,
@@ -18,10 +20,13 @@ import { data } from "./fixture.js";
 
 const RUNS = 300;
 
-function playDay(theme, hour = 12) {
+/** 2026년 1월. 5일이 월요일이고 8일이 목요일이다. */
+const at = (hour, day = 8) => new Date(2026, 0, day, hour);
+
+function playDay(theme, now = at(12)) {
   const day = newDay(theme, data);
   while (!isDone(day)) {
-    draw(day, data, hour);
+    draw(day, data, now);
     finish(day, true);
   }
   return day;
@@ -63,9 +68,35 @@ test("아무거나: 밥과 카페가 꼭 있고 먹는 캡슐이 연달아 나�
   assert.ok(orders.size > 10, "순서가 다양해야 한다");
 });
 
+test("구경: 오늘 쉬는 곳은 빼고, 저녁에는 밤에도 여는 곳만 뽑는다", () => {
+  const show = { off: [1, 7] };
+  assert.equal(isOpen(show, at(12)), true);
+  assert.equal(isOpen(show, at(12, 5)), false, "월요일");
+  assert.equal(isOpen(show, at(12, 1)), false, "1월 1일");
+  assert.equal(isOpen(show, at(17)), false, "저녁");
+  assert.equal(isOpen({ off: null }, at(12)), true, "쉬는 날을 모르는 곳");
+  assert.equal(isOpen({ night: true }, at(23, 5)), true);
+  for (const now of [at(12), at(12, 5), at(20)]) {
+    for (let i = 0; i < RUNS; i++) {
+      const sights = playDay("walk", now).stops.filter((s) => s.slot === "sight");
+      assert.equal(sights.length, 2);
+      assert.ok(sights.every((s) => isOpen(s.pick, now)));
+    }
+  }
+});
+
+test("구경: 걸어서 갈 만한 곳에서 뽑고, 하루에 같은 종류가 겹치지 않게 한다", () => {
+  for (let i = 0; i < RUNS; i++) {
+    const { stops } = playDay("walk");
+    assert.ok(dist(data.center, stops[0].pick.at) <= WALK);
+    const cats = stops.filter((s) => s.slot === "sight").map((s) => s.pick.cat);
+    assert.equal(new Set(cats).size, 2);
+  }
+});
+
 test("맥줏집은 오후 5시부터 나온다", () => {
   const beer = (hour) =>
-    Array.from({ length: RUNS }, () => playDay("eat", hour)).some((d) => d.stops.some((s) => s.pick.old));
+    Array.from({ length: RUNS }, () => playDay("eat", at(hour))).some((d) => d.stops.some((s) => s.pick.old));
   assert.equal(beer(16), false);
   assert.equal(beer(17), true);
 });
@@ -83,7 +114,7 @@ test("거리, 걷는 시간, 방향", () => {
 test("승패를 센다", () => {
   const day = newDay("short", data);
   for (const good of [true, false]) {
-    draw(day, data, 12);
+    draw(day, data, at(12));
     finish(day, good);
   }
   assert.equal(wins(day), 1);
@@ -97,9 +128,9 @@ for (const kind of ["meal", "cafe"]) {
       for (const theme of Object.keys(THEME)) {
         for (let i = 0; i < 40; i++) {
           const day = newDay(theme, few);
-          draw(day, few, 12); // 다시 뽑기까지 쓴 날
+          draw(day, few, at(12)); // 다시 뽑기까지 쓴 날
           while (!isDone(day)) {
-            assert.ok(draw(day, few, 12));
+            assert.ok(draw(day, few, at(12)));
             finish(day, true);
           }
           const names = day.stops.map((s) => s.pick.name);
@@ -111,15 +142,15 @@ for (const kind of ["meal", "cafe"]) {
 }
 
 test("뽑을 가게가 떨어지면 거기서 하루를 마친다", () => {
-  const two = { ...data, anchors: [], old: [], pool: data.pool.filter((p) => p[1] === "sight").slice(0, 2) };
+  const two = { ...data, anchors: [], old: [], pool: [], play: data.play.slice(0, 2) };
   const day = newDay("eat", two);
   for (let i = 0; i < 2; i++) {
-    assert.ok(draw(day, two, 12));
+    assert.ok(draw(day, two, at(12)));
     finish(day, true);
   }
-  assert.equal(draw(day, two, 12), false);
+  assert.equal(draw(day, two, at(12)), false);
   assert.ok(isDone(day));
-  assert.equal(draw(newDay("any", two), { ...two, pool: [] }, 12), false);
+  assert.equal(draw(newDay("any", two), { ...two, play: [] }, at(12)), false);
 });
 
 test("AI와 겹친 곳을 실제로 센다", () => {
