@@ -81,7 +81,10 @@ for (const theme of ["any", "eat", "cafe", "walk", "short"]) {
     assert.ok(await page.locator("#days").isHidden());
     await press(page, "list");
     assert.ok(await page.locator("#days").isVisible());
-    assert.match(await text(page), new RegExp(`${count}승 0패`));
+    assert.match(
+      await text(page),
+      new RegExp(`${count}승 0패[\\s\\S]+AI가 말한 이름 ${data.said.length}개를 피했어요`),
+    );
     assert.equal(await overflows(page), false);
     assert.deepEqual(page.errors, []);
   });
@@ -116,8 +119,46 @@ test("다시 뽑기는 하루 한 번이고, 새로고침해도 이어진다", a
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.match(copied, /AI가게\d+ 대신 .+ 꽝/);
   assert.match(copied, /겹친 곳 0곳.+3승 1패/);
+  assert.match(copied, /AI가 말한 이름 12개를 피했어요/);
   await press(page, "reset");
   assert.ok(await page.locator("[data-a=start]").isVisible());
+});
+
+test("이번 주에 AI에게 들킨 가게를 보여 주고, 없는 주에는 숨긴다", async (t) => {
+  const page = await open(t);
+  await page.waitForSelector("text=이번 주 2곳");
+  assert.ok(await page.locator("#news li").first().isHidden());
+  await press(page, "news");
+  assert.match(await page.locator("#news").innerText(), /새로들킨집 다 AI[\s\S]+새로들킨카페 가 AI, 라 AI/);
+  await page.route("**/data.json", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...data, news: [] }) }),
+  );
+  await page.reload();
+  await page.waitForSelector("[data-a=start]");
+  assert.equal(await page.locator("#news,[data-a=news]").count(), 0);
+});
+
+test("AI마다 몇 번째로 말했는지 보여 주고, 버튼이 한 화면에 들어온다", async (t) => {
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+    [1280, 720],
+  ]) {
+    const page = await open(t, { viewport: { width, height } });
+    await start(page, "eat");
+    const rows = await page.locator(".votes li").allInnerTexts();
+    assert.deepEqual(
+      rows.slice(0, 3).map((row) => row.replace(/\s+/g, " ")),
+      ["나 AI 1번째로 말함", "가 AI 3번째로 말함", "다 AI 말하지 않음"],
+    );
+    assert.equal(rows.length, data.models.length);
+    for (const action of ["cross", "hint"]) {
+      await page.evaluate(() => document.fonts.ready);
+      const box = await page.locator(`[data-a=${action}]`).boundingBox();
+      assert.ok(box.y + box.height <= height, `${width}x${height} 버튼 끝 ${Math.round(box.y + box.height)}px`);
+      if (action === "cross") await press(page, "cross");
+    }
+  }
 });
 
 for (const [width, height] of [

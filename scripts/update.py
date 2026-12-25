@@ -13,6 +13,7 @@
   후보(pool):      기준점에서 260m 안의 같은 업종 가게.
                    상가정보와 인허가 자료에 같은 주소, 같은 이름으로 있고 영업 중인 곳만 쓴다.
                    최근 4주 답변에 나온 가게, 기준점과 주소가 같은 가게, 체인, 술집은 뺀다.
+  새로 빠진 곳(news): 후보였을 텐데, 최근 4주 가운데 이번 주에 AI가 처음 말해서 빠진 가게
 
 이름으로 맞추기 때문에(scripts/names.py) 등록된 상호가 간판과 아예 다른 가게는 놓칠 수 있다.
 구경 가게(문구, 조명 등)는 인허가 업종이 아니어서 영업 여부를 확인하지 못한다.
@@ -21,7 +22,7 @@
 """
 import collections, concurrent.futures, csv, http.client, io, json, math, os, pathlib, re, statistics, sys, time, urllib.parse, urllib.request
 
-from names import Said, base, code, norm
+from names import Said, base, code, equal, norm
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 QUESTIONS = [f"places-{k}--seoul-jung" for k in
@@ -73,6 +74,52 @@ def fetch_genrank():
     if d.get("missing") or len(d["results"]) != len(QUESTIONS):
         sys.exit("GenRank 질문이 빠졌음: " + ", ".join(d.get("missing", [])))
     return d["results"]
+
+
+def read_answers(gen):
+    """GenRank 답변을 정리한다. 질문마다 이번 주 답변(responses)과 최근 4주 집계(cells_4w)가 따로 온다.
+
+    said    최근 4주에 나온 이름들
+    before  그 가운데 지난주까지 나온 이름들
+    now     이번 주에 나온 이름 -> 그 이름을 말한 AI들
+    best    이번 주에 AI 2개 이상이 말한 가게. ai는 [AI 이름, 몇 번째로 말했는지]이고 먼저 말한 순서다.
+    """
+    said, before, now, best, models, answers = {}, set(), collections.defaultdict(set), {}, {}, 0
+    for res in gen:
+        cells, week = res["cells_4w"], res["week_start"]
+        if week != gen[0]["week_start"] or cells["to_week"] != week or any(x["week_start"] != week for x in res["responses"]):
+            sys.exit("GenRank 답변의 주가 서로 다름: " + res["question"]["slug"])
+        # 최근 4주 동안 AI마다 몇 번 물었는지
+        answers += sum({c["model_id"]: c["trials"] for c in cells["cells"]}.values())
+        models.update({m["model_id"]: m["name"] for m in res["models"]})
+        # 띄어쓰기만 다르면 한 번만 센다.
+        said.update({norm(e["name"]): e["name"] for e in res["entities"]})
+        order, this_week, total = collections.defaultdict(dict), collections.Counter(), collections.Counter()
+        for c in cells["cells"]:
+            total[c["entity_id"]] += c["mentions"]
+        for x in res["responses"]:
+            this_week.update({e["id"] for e in x["entities"]})
+            for e in x["entities"]:
+                said[norm(e["name"])] = e["name"]
+                now[e["name"]].add(models[x["model_id"]])
+                ranks = order[e["name"]]
+                ranks[x["model_id"]] = min(e["rank"], ranks.get(x["model_id"], e["rank"]))
+        # 4주 동안 나온 횟수가 이번 주에 나온 횟수보다 많으면 지난주까지도 나온 이름이다.
+        before |= {e["name"] for e in res["entities"] if total[e["id"]] > this_week[e["id"]]}
+        for name, ranks in order.items():
+            if len(ranks) >= 2 and len(ranks) > len(best.get(name, {"ai": []})["ai"]):
+                best[name] = dict(name=name, ai=[[models[i], n] for i, n in sorted(ranks.items(), key=lambda t: (t[1], models[t[0]]))],
+                                  q=res["question"]["text"], kind="cafe" if "cafes" in res["question"]["slug"] else "meal")
+    return dict(said=Said(said.values()), before=Said(before), now=now, best=best, answers=answers,
+                week=gen[0]["week_start"], models=[models[m["model_id"]] for m in gen[0]["models"]])
+
+
+def newly_said(shop, heard):
+    """최근 4주 가운데 이번 주에 처음 나온 가게면 AI가 말한 이름을, 아니면 None을 준다. shop은 같은 가게의 여러 표기다.
+    뽑기에서 뺄 때는 비슷하기만 해도 빼지만, 여기서는 확실히 같은 이름만 센다."""
+    if any(x in heard["before"] for x in shop):
+        return None
+    return next((name for name in heard["now"] if any(equal(name, x) for x in shop)), None)
 
 
 def fetch_license(code):
@@ -179,25 +226,11 @@ def main():
         gen = gen.result()
     licensed, day = open_shops(files, {a: tuple(at) for a, at in stock["spots"].items()})
 
-    said, best, models, answers = {}, {}, {}, 0  # said: 줄인 이름 -> 이름. 띄어쓰기만 다르면 한 번만 센다.
-    for res in gen:
-        # 최근 4주 동안 AI마다 몇 번 물었는지
-        answers += sum({c["model_id"]: c["trials"] for c in res["cells_4w"]["cells"]}.values())
-        models.update({m["model_id"]: m["name"] for m in res["models"]})
-        said.update({norm(e["name"]): e["name"] for e in res["entities"]})
-        by = collections.defaultdict(set)
-        for x in res["responses"]:
-            for e in x["entities"]:
-                said[norm(e["name"])] = e["name"]
-                by[e["name"]].add(x["model_id"])
-        for name, ids in by.items():
-            if len(ids) >= 2 and len(ids) > len(best.get(name, {"ai": []})["ai"]):
-                best[name] = dict(name=name, ai=sorted(models[i] for i in ids), q=res["question"]["text"],
-                                  kind="cafe" if "cafes" in res["question"]["slug"] else "meal")
-    said = Said(said.values())
+    heard = read_answers(gen)
+    said = heard["said"]
 
     anchors, lost = [], []
-    for t in best.values():
+    for t in heard["best"].values():
         hit = find_anchor(t["name"], licensed)
         if not hit or max(meters(p["at"], q["at"]) for p in hit for q in hit) > 80:
             lost.append((t["name"], len(t["ai"]), [x["addr"] for x in hit]))
@@ -208,7 +241,7 @@ def main():
         return key in names or key[:4] in heads or key.startswith(prefixes) or bool(BRAND.search(key))
 
     alias = {norm(reg) for _, reg in ALIAS.values()}  # 같은 상호로 다른 주소에 있으면 이전한 가게일 수 있다
-    pool, dropped, seen = [], collections.Counter(), set()
+    pool, news, dropped, seen = [], {}, collections.Counter(), set()
     for r in rows:
         k = r["kind"]
         if SKIP_NAME.search(r["name"]) or (r["name"], r["addr"]) in old_names or (r["key"], r["addr"]) in seen:
@@ -243,21 +276,24 @@ def main():
             dropped["체인"] += 1
         elif any(x in said for x in written) or k == "cafe" and keys & alias or r["addr"] in {x["addr"] for x in anchors if x["kind"] == k}:
             dropped["AI가 말함"] += 1
+            new = newly_said(written, heard)
+            if new:
+                news.setdefault(new, [name, sorted(heard["now"][new])])
         else:
             pool.append([name, k, cat, r["addr"], r["floor"], round(r["at"][0], 5), round(r["at"][1], 5)])
 
     old = century_shops(stock["old"], said, licensed)
 
     count = collections.Counter([p[1] for p in pool] + [a["kind"] + "_anchors" for a in anchors])
-    print("GenRank", gen[0]["week_start"], "주, 인허가", day, "기준")
-    print("후보", dict(count), "백년가게", len(old), "뺀 가게", dict(dropped), "위치를 못 찾은 기준점", len(lost))
+    print("GenRank", heard["week"], "주, 인허가", day, "기준")
+    print("후보", dict(count), "백년가게", len(old), "뺀 가게", dict(dropped), "그중 이번 주에 새로", len(news), "위치를 못 찾은 기준점", len(lost))
     if verbose:
         print("기준점", [(x["name"], len(x["ai"]), x["addr"]) for x in anchors], "\n못 찾음", lost)
     short = [k for k, n in AT_LEAST.items() if count.get(k, 0) < n]
     if short:
         sys.exit("가게가 너무 적어서 멈춤: " + ", ".join(short))
-    json.dump(dict(week=gen[0]["week_start"], checked=day, models=[models[m["model_id"]] for m in gen[0]["models"]], center=CENTER,
-                   answers=answers, said=sorted(map(code, said.names)),
+    json.dump(dict(week=heard["week"], checked=day, models=heard["models"], center=CENTER,
+                   answers=heard["answers"], said=sorted(map(code, said.names)), news=sorted(news.values()),
                    anchors=anchors, old=old, pool=pool, roads=roads(stock["spots"])), open(ROOT / "site/data.json", "w"), ensure_ascii=False, separators=(",", ":"))
 
 

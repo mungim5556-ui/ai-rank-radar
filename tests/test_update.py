@@ -32,6 +32,46 @@ class Licences(unittest.TestCase):
         self.assertEqual(day, "2026-01-05")
 
 
+def answers(*this_week, earlier=(), week="2026-01-04", slug="places-dining--seoul-jung"):
+    """GenRank 응답 모양의 가짜 답변. this_week는 (AI, 이번 주에 말한 순서대로 적은 이름들)이다."""
+    names = sorted({n for _, said in this_week for n in said} | set(earlier))
+    ais = [ai for ai, _ in this_week]
+    cells = [dict(entity_id=n, model_id=ai, trials=4, mentions=(n in said) + (n in earlier)) for ai, said in this_week for n in names]
+    return dict(question=dict(slug=slug, text="을지로 맛집 추천해 줘"), week_start=week, models=[dict(model_id=a, name=a + " AI") for a in ais],
+                entities=[dict(id=n, name=n) for n in names], cells_4w=dict(to_week=week, cells=cells),
+                responses=[dict(model_id=ai, week_start=week, entities=[dict(id=n, name=n, rank=i + 1) for i, n in enumerate(said)])
+                           for ai, said in this_week])
+
+
+class Answers(unittest.TestCase):
+    def test_order_each_ai_said_it(self):
+        heard = update.read_answers([answers(("가", ["첫집", "둘집"]), ("나", ["둘집"]), ("다", []))])
+        self.assertEqual(heard["best"]["둘집"]["ai"], [["나 AI", 1], ["가 AI", 2]])
+        self.assertNotIn("첫집", heard["best"])  # AI 하나만 말한 가게는 출발점이 아니다
+        self.assertEqual(heard["answers"], 12)
+
+    def test_newly_said_this_week(self):
+        heard = update.read_answers([answers(("가", ["새집 을지로점", "있던집"]), earlier=["있던집", "옛집"])])
+        self.assertEqual(update.newly_said({"새집"}, heard), "새집 을지로점")
+        self.assertIsNone(update.newly_said({"있던집"}, heard))
+        self.assertIsNone(update.newly_said({"옛집"}, heard))
+        self.assertIn("새집식당", heard["said"])  # 비슷하면 뽑기에서는 빼지만
+        self.assertIsNone(update.newly_said({"새집식당"}, heard))  # AI가 말했다고 보여 주지는 않는다
+
+    def test_name_from_another_question_is_not_new(self):
+        first = answers(("가", ["가게하나"]))
+        second = answers(("가", []), earlier=["가게하나"], slug="places-cafes--seoul-jung")
+        self.assertIsNone(update.newly_said({"가게하나"}, update.read_answers([first, second])))
+
+    def test_stops_when_weeks_are_mixed(self):
+        with self.assertRaises(SystemExit):
+            update.read_answers([answers(("가", ["첫집"])), answers(("가", ["첫집"]), week="2025-12-28")])
+        old = answers(("가", ["첫집"]))
+        old["responses"][0]["week_start"] = "2025-12-28"
+        with self.assertRaises(SystemExit):
+            update.read_answers([old])
+
+
 class CenturyShops(unittest.TestCase):
     def test_signboard_name_is_checked(self):
         """등록된 상호가 짧아도 AI가 간판 이름을 말했으면 뽑지 않는다."""

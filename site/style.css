@@ -258,6 +258,35 @@ nav li.on {
   display: block;
   overflow: visible;
 }
+.sticker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 96px;
+  height: 96px;
+  min-height: 0;
+  padding: 0 10px;
+  place-content: center;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  font:
+    400 16px/1.1 Euljiro,
+    sans-serif;
+  rotate: 8deg;
+}
+.sticker b {
+  font-weight: 400;
+  color: #c81d13;
+  margin-top: 4px;
+}
+#news li {
+  margin-bottom: 4px;
+}
+#news p {
+  margin-block: 0 10px;
+}
 #knob {
   transform-origin: 160px 292px;
   transition: transform 0.7s cubic-bezier(0.3, 1.4, 0.5, 1);
@@ -303,18 +332,21 @@ nav li.on {
   margin: 6px 0 20px;
 }
 .votes {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 5px;
-  margin-bottom: 10px;
+  margin-top: 8px;
+  font-size: 14px;
 }
-.votes i {
-  height: 14px;
-  background: #e2dfea;
-  border-radius: 3px;
+.votes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 8px;
+  margin-bottom: 2px;
+  border-radius: 4px;
+  background: #eceaf2;
 }
-.votes i.y {
-  background: var(--ink);
+.votes .n {
+  background: none;
+  color: #6b6580;
 }
 .x {
   position: absolute;
@@ -593,6 +625,16 @@ nav li.on {
   .hero svg {
     width: 29vh;
   }
+  .reply {
+    margin-top: 0;
+    padding: 14px 0 10px;
+  }
+  .ball {
+    min-height: 140px;
+  }
+  .ball svg {
+    width: 135px;
+  }
 }
 @media (max-height: 700px) {
   main {
@@ -609,14 +651,25 @@ nav li.on {
     padding: 34px 14px 28px;
   }
   .ball {
-    min-height: 150px;
+    min-height: 100px;
   }
   .ball svg {
-    width: 140px;
+    width: 96px;
   }
   .reply {
-    margin-top: 0;
-    padding-top: 16px;
+    padding-top: 4px;
+  }
+  .reply strong {
+    margin-block: 4px 10px;
+  }
+  .votes li {
+    padding-block: 0;
+  }
+}
+@media (max-width: 340px) {
+  .theme label {
+    font-size: 17px;
+    padding-inline: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -15,7 +15,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const ROOT = new URL("../", import.meta.url).pathname;
 const SEED = Number(process.argv[2] ?? 5360);
 const FPS = 30;
-const PHONE = [390, 884];
+const PHONE = [390, 924];
 const TYPES = { html: "text/html", css: "text/css", js: "text/javascript", json: "application/json" };
 
 /* ---------- 영상의 무대: 왼쪽에 설명, 오른쪽에 휴대폰 ---------- */
@@ -31,7 +31,7 @@ b,h1{font-family:Euljiro;font-weight:400;margin:0}
 h1{font-size:118px;line-height:1.12}
 #text p{margin:0}
 #from{position:absolute;left:130px;bottom:88px;font-size:30px}
-#phone{position:absolute;right:170px;top:47px;width:${PHONE[0]}px;height:${PHONE[1]}px;transform:scale(1.115);transform-origin:top right;border-radius:44px;overflow:hidden;box-shadow:0 0 0 12px #1b1730}
+#phone{position:absolute;right:170px;top:47px;width:${PHONE[0]}px;height:${PHONE[1]}px;transform:scale(${986 / PHONE[1]});transform-origin:top right;border-radius:44px;overflow:hidden;box-shadow:0 0 0 12px #1b1730}
 iframe{border:0;width:100%;height:100%;display:block}
 #tap{position:absolute;width:90px;height:90px;margin:-45px;border-radius:50%;background:#fff;border:6px solid #1b1730;box-sizing:border-box;opacity:0}
 </style>
@@ -93,6 +93,7 @@ async function photos(browser, url) {
     await page.waitForTimeout(150);
     await page.screenshot({ path: join(ROOT, `docs/images/${name}.png`) });
   };
+  await shot("0-home");
   await press("start");
   await press("cross");
   await shot("1-ai");

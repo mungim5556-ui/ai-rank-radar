@@ -6,9 +6,9 @@
 
 **[바로 써 보기](https://mungim5556-ui.github.io/ai-rank-radar/)** | **[54초 시연 영상](https://mungim5556-ui.github.io/ai-rank-radar/demo.mp4)**
 
-| AI 추천에 X | 번호판만 보고 찾기 | 도착하면 이름 공개 | 지도로 보기 | 나란히 보기 |
-|---|---|---|---|---|
-| <img src="docs/images/1-ai.png" width="170" alt="AI가 추천한 커피한약방에 빨간 X가 쳐지고 캡슐이 나온 화면"> | <img src="docs/images/2-plate.png" width="170" alt="건물번호판만 보이는 화면"> | <img src="docs/images/3-open.png" width="170" alt="간판처럼 가게 이름이 열린 화면"> | <img src="docs/images/4-map.png" width="170" alt="내가 간 길과 AI가 추천한 가게를 이은 길을 겹친 지도"> | <img src="docs/images/5-list.png" width="170" alt="AI의 하루와 나의 하루를 나란히 놓은 표"> |
+| 첫 화면 | AI 추천에 X | 번호판만 보고 찾기 | 도착하면 이름 공개 | 지도로 보기 | 나란히 보기 |
+|---|---|---|---|---|---|
+| <img src="docs/images/0-home.png" width="140" alt="가챠 기계 옆에 이번 주 AI에게 들킨 가게 14곳이라고 적힌 첫 화면"> | <img src="docs/images/1-ai.png" width="140" alt="AI가 추천한 커피한약방에 빨간 X가 쳐지고 캡슐이 나온 화면"> | <img src="docs/images/2-plate.png" width="140" alt="건물번호판만 보이는 화면"> | <img src="docs/images/3-open.png" width="140" alt="간판처럼 가게 이름이 열린 화면"> | <img src="docs/images/4-map.png" width="140" alt="내가 간 길과 AI가 추천한 가게를 이은 길을 겹친 지도"> | <img src="docs/images/5-list.png" width="140" alt="AI의 하루와 나의 하루를 나란히 놓은 표"> |
 
 1. AI 6개가 추천한 가게를 먼저 보여 준다. 거기로는 가지 않는다.
 2. 그 근처 걸어서 5분 안에서, 어떤 AI도 말하지 않은 가게가 캡슐로 나온다.
@@ -22,7 +22,9 @@
 | 쓰는 곳 | GenRank에서 받는 것 |
 |---|---|
 | 캡슐마다 출발점이 되는 가게 | 이번 주 AI 6개 중 2개 이상이 말한 을지로 식당과 카페 |
+| 출발점 화면의 "2번째로 말함" | 이번 주 답변에서 AI마다 그 가게를 말한 차례. 품질 순위가 아니다 |
 | 뽑기에서 빼는 가게 | 최근 4주 답변에 한 번이라도 나온 모든 가게 이름 |
+| 첫 화면의 "AI에게 들킨 가게" | 최근 4주 가운데 이번 주에 처음 나온 이름. 이 때문에 뽑기에서 새로 빠진 가게를 보여 준다 |
 | 마지막 지도의 점선 | AI가 추천한 가게들. 앱이 고른 순서대로 이었다 |
 
 이 데이터가 없으면 어디서 방향을 틀지, 어떤 가게가 "AI가 말하지 않은 곳"인지 알 수 없다.

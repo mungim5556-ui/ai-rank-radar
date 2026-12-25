@@ -8,7 +8,10 @@ const grid = [-300, -100, 100, 300].flatMap((x) => [-200, 0, 200].map((y) => [x,
 
 const anchors = grid.map(([x, y], i) => ({
   name: `AI가게${i}`,
-  ai: ["가 AI", "나 AI"],
+  ai: [
+    ["나 AI", 1],
+    ["가 AI", 3],
+  ],
   q: "을지로 맛집 추천해 줘",
   kind: i % 2 ? "cafe" : "meal",
   addr: `가짜로 ${i + 1}`,
@@ -27,6 +30,10 @@ export const data = {
   week: "2026-01-04",
   checked: "2026-01-05",
   answers: 100,
+  news: [
+    ["새로들킨집", ["다 AI"]],
+    ["새로들킨카페", ["가 AI", "라 AI"]],
+  ],
   said: anchors.map((a) => nameCode(a.name)),
   models: ["가 AI", "나 AI", "다 AI", "라 AI", "마 AI", "바 AI"],
   center: CENTER,

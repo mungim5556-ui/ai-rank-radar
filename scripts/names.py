@@ -64,6 +64,11 @@ def alike(a, b):
     return len(a) == len(b) >= 5 and sum(x != y for x, y in zip(a, b)) == 1
 
 
+def equal(a, b):
+    """헷갈릴 여지 없이 같은 이름인가. 지점명, 숫자, 영어와 한글 표기만 다른 것은 같다고 본다."""
+    return bool(forms(a) & forms(b)) or latin(a) != latin(b) and len(sound(a)) >= 3 and sound(a) == sound(b)
+
+
 class Said:
     """최근 4주 동안 AI가 말한 가게 이름들."""
 

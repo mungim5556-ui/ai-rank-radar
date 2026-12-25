@@ -4,7 +4,7 @@ import { BALL, bigBall, cross, esc, machine, plate } from "./art.js";
 import { NAME, THEME, direction, draw, finish, isDone, isToday, minutes, newDay, overlaps, wins } from "./course.js";
 import { drawMap } from "./map.js";
 
-const KEY = "gachatoday-3"; // 저장하는 모양이 바뀌면 숫자를 올린다
+const KEY = "gachatoday-4"; // 저장하는 모양이 바뀌면 숫자를 올린다
 const app = document.getElementById("app");
 let data;
 let state;
@@ -36,6 +36,16 @@ function progress() {
   return `<nav aria-label="오늘의 캡슐"><ol>${items.join("")}</ol><button class="text" data-a="reset">처음부터</button></nav>`;
 }
 
+/** 이번 주에 AI가 처음 말해서 뽑기에서 빠진 가게 */
+function news() {
+  if (!data.news.length) return "";
+  const shops = data.news.map(([name, ai]) => `<li><b>${esc(name)}</b> ${ai.map(esc).join(", ")}</li>`);
+  return `<details class="small" id="news"><summary>이번 주 AI에게 들킨 가게 ${data.news.length}곳</summary>
+<p>최근 4주 가운데 이번 주에 AI가 처음 말한 가게예요. 그래서 뽑기에서 뺐어요. 옆에 적은 것이 그 가게를 말한 AI예요.</p>
+<ul>${shops.join("")}</ul><p>${source()}</p></details>
+`;
+}
+
 /* ---------- 화면 ---------- */
 
 const screens = {
@@ -47,14 +57,14 @@ const screens = {
     return `<div class="top"><p class="brand sign">가챠투데이</p><p class="small">출처 ${link("https://www.genrank.com", "GenRank.com")}</p></div>
 <h1 tabindex="-1">의외성에서<br>나오는 즐거움</h1>
 <p>쉬는 날 계획 짜기 귀찮을 때,<br>AI가 말하지 않은 을지로 가게를 뽑아요.<br><b>이름은 도착해야 열려요.</b></p>
-<div class="hero" id="hero">${machine()}</div>
+<div class="hero" id="hero">${machine()}${data.news.length ? `<button class="sticker" data-a="news">AI에게 들킨 가게<b>이번 주 ${data.news.length}곳</b></button>` : ""}</div>
 <fieldset class="theme push" aria-label="오늘의 테마">${themes.join("")}</fieldset>
 <p class="small mid" id="about" aria-live="polite">${THEME[state.theme].about}</p>
 <button data-a="start">오늘 뽑기</button>
 <p class="small mid">을지로3가역에서 시작해요. 지금 을지로가 아니어도 끝까지 눌러 볼 수 있어요.</p>
-<details class="small"><summary>어떻게 뽑나요?</summary><ul>
+${news()}<details class="small"><summary>어떻게 뽑나요?</summary><ul>
 <li>테마는 고르고 싶을 때만 고르세요. 그냥 뽑으면 아무거나로 시작해요.</li>
-<li>AI 6개에게 “을지로 맛집 추천해 줘” 같은 질문을 매주 물어본 기록을 써요. 2개 이상이 말한 가게가 출발점이에요.</li>
+<li>AI 6개에게 “을지로 맛집 추천해 줘” 같은 질문을 매주 물어본 기록을 써요. 2개 이상이 말한 가게가 출발점이에요. “2번째로 말함”은 답변에 나온 차례일 뿐, 맛있는 순위가 아니에요.</li>
 <li>그 근처 걸어서 5분쯤 되는 곳에서 뽑아요. 최근 4주 AI 답변 ${data.answers}개에 나온 가게 이름 ${data.said.length}개와 체인점은 뺐어요.</li>
 <li>아주 가끔 정부가 지정한 백년가게가 나와요. 운이 좋은 날이에요.</li>
 <li>식당과 카페는 서울시 인허가 자료(${esc(data.checked)})에서 영업 중인 곳만 남겼어요. 쉬는 날이나 구경 가게가 문을 열었는지는 알 수 없어요.</li>
@@ -64,15 +74,18 @@ const screens = {
 
   ai() {
     const { anchor } = state.now;
-    const votes = data.models.map((_, i) => `<i class="${i < anchor.ai.length ? "y" : ""}"></i>`);
+    const silent = data.models.filter((model) => !anchor.ai.some(([name]) => name === model));
+    const votes = [
+      ...anchor.ai.map(([name, order]) => `<li>${esc(name)}<b>${order}번째로 말함</b></li>`),
+      ...silent.map((name) => `<li class="n">${esc(name)}<span>말하지 않음</span></li>`),
+    ];
     return `${progress()}
 <p class="ask">${esc(anchor.q)}</p>
 <div class="reply" id="reply">
 <h2 tabindex="-1">AI라면 여기로 보냈어요</h2>
 <strong>${esc(anchor.name)}</strong>
-<div class="votes" aria-hidden="true">${votes.join("")}</div>
 <p><b>AI ${data.models.length}개 중 ${anchor.ai.length}개가 말한 곳</b></p>
-<p class="small">${anchor.ai.map(esc).join(", ")}</p>
+<ul class="votes">${votes.join("")}</ul>
 ${cross}</div>
 <div class="ball" id="ball"></div>
 <div class="push"><button data-a="cross">여긴 안 갈래요</button></div>
@@ -135,6 +148,10 @@ ${link(naverMap("을지로 " + pick.name), "지도에서 보기", ' class="btn t
       return `${left}<span class="me" data-i="${state.color[i]}" style="font-size:${nameSize(pick.name)}px">${esc(pick.name)}${mark}</span>`;
     });
     const won = wins(state);
+    const met = overlaps(state, data);
+    const avoided = met
+      ? ""
+      : `<p class="small mid"><b>최근 4주 AI가 말한 이름 ${data.said.length}개를 피했어요</b></p>`;
     return `<h1 tabindex="-1">의외성에서<br>나오는 즐거움</h1>
 <div class="card pop">
 <div class="sign">오늘의 가챠투데이</div>
@@ -142,8 +159,9 @@ ${link(naverMap("을지로 " + pick.name), "지도에서 보기", ' class="btn t
 <div class="map" id="map">${drawMap(state, data)}</div>
 <div class="days" id="days" hidden><b>AI의 하루</b><b>나의 하루</b>${rows.join("")}</div>
 <div class="sum">
-<p><b>${overlaps(state, data)}곳</b>AI와 겹친 곳</p><p><b>0분</b>계획한 시간</p><p><b>${won}승 ${state.stops.length - won}패</b>오늘의 뽑기</p>
+<p><b>${met}곳</b>AI와 겹친 곳</p><p><b>0분</b>계획한 시간</p><p><b>${won}승 ${state.stops.length - won}패</b>오늘의 뽑기</p>
 </div>
+${avoided}
 <p class="small">을지로 ${THEME[state.theme].name}, ${state.day.replace(/-/g, ". ")}. ${source()}</p>
 </div>
 <button data-a="copy" class="push">글로 복사하기</button>
@@ -189,10 +207,12 @@ function showCard(id) {
 
 function shareText() {
   const won = wins(state);
+  const met = overlaps(state, data);
   return [
     `오늘의 가챠투데이, 을지로 ${THEME[state.theme].name}`,
     ...state.stops.map((s) => `${s.anchor ? s.anchor.name + " 대신 " : ""}${s.pick.name} ${s.good ? "대박" : "꽝"}`),
-    `AI와 겹친 곳 ${overlaps(state, data)}곳, 계획한 시간 0분, ${won}승 ${state.stops.length - won}패`,
+    `AI와 겹친 곳 ${met}곳, 계획한 시간 0분, ${won}승 ${state.stops.length - won}패`,
+    ...(met ? [] : [`최근 4주 AI가 말한 이름 ${data.said.length}개를 피했어요`]),
     "의외성에서 나오는 즐거움",
   ].join("\n");
 }
@@ -202,6 +222,12 @@ const actions = {
     button.disabled = true;
     document.getElementById("hero").classList.add("go");
     setTimeout(nextCapsule, matchMedia("(prefers-reduced-motion:reduce)").matches ? 50 : 1050);
+  },
+  news() {
+    const box = document.getElementById("news");
+    box.open = true;
+    box.scrollIntoView();
+    box.querySelector("summary").focus({ preventScroll: true });
   },
   cross(button) {
     document.getElementById("reply").classList.add("crossed");
