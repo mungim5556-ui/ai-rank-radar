@@ -197,6 +197,9 @@ def main():
                 dropped["술집 등"] += 1
                 continue
             # "지하철다방"이 "지하철"로 등록된 경우처럼 다방은 간판 이름을 쓴다.
+            if k == "meal" and re.search(r"카페|커피|다방", r["name"] + lic["name"]):
+                dropped["식당으로 등록된 카페"] += 1
+                continue
             name, cat = r["name"] if r["key"].endswith("다방") else lic["name"], category(r, lic)
         if any(chain(x) for x in keys):
             dropped["체인"] += 1
