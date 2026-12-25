@@ -19,7 +19,7 @@
 
 로그는 누구나 볼 수 있으므로 GenRank 답변 내용은 찍지 않는다. 자세히 보려면 --verbose를 붙인다.
 """
-import collections, concurrent.futures, csv, http.client, io, json, math, os, pathlib, re, sys, time, urllib.parse, urllib.request
+import collections, concurrent.futures, csv, http.client, io, json, math, os, pathlib, re, statistics, sys, time, urllib.parse, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 QUESTIONS = [f"places-{k}--seoul-jung" for k in
@@ -126,6 +126,34 @@ def find_anchor(name, licensed):
     return []
 
 
+def roads(spots):
+    """지도에 그릴 길. 건물번호는 길을 따라 커지므로 번호 순서로 이으면 길 모양이 된다.
+    홀수와 짝수는 길 양쪽이라 둘의 가운데를 잡는다. 을지로3가역에서 동쪽, 남쪽으로 몇 m인지로 적는다."""
+    by = collections.defaultdict(lambda: collections.defaultdict(lambda: ([], [])))
+    for addr, at in spots.items():
+        m = re.fullmatch(r"(\S+(?:로|길)) (\d+)(?:-\d+)?", addr)
+        if m:
+            n = int(m[2])
+            xy = (at[1] - CENTER[1]) * 88000, (CENTER[0] - at[0]) * 111000
+            by[m[1]][n // (6 if m[1].endswith("길") else 10)][n % 2].append(xy)
+    out = []
+    for name, bins in sorted(by.items()):
+        alley, parts = name.endswith("길"), [[]]
+        for k in sorted(bins):
+            side = [[statistics.median(p[j] for p in s) for j in (0, 1)] for s in bins[k] if s]
+            if len(side) < 2 and not alley:
+                continue
+            p = [statistics.mean(q[j] for q in side) for j in (0, 1)]
+            if parts[-1] and math.dist(parts[-1][-1], p) > (130 if alley else 650):
+                parts.append([])
+            parts[-1].append(p)
+        for q in parts:
+            if len(q) > 1:
+                mid = [[(a[j] + 2 * b[j] + c[j]) / 4 for j in (0, 1)] for a, b, c in zip(q, q[1:], q[2:])]
+                out.append(["" if alley else name, [round(v) for p in (q[0], *mid, q[-1]) for v in p]])
+    return out
+
+
 def main():
     verbose = "--verbose" in sys.argv
     stock = json.load(open(ROOT / "data/base.json"))
@@ -217,7 +245,7 @@ def main():
     if short:
         sys.exit("가게가 너무 적어서 멈춤: " + ", ".join(short))
     json.dump(dict(week=gen[0]["week_start"], checked=day, models=[models[m["model_id"]] for m in gen[0]["models"]], center=CENTER,
-                   anchors=anchors, old=old, pool=pool), open(ROOT / "site/data.json", "w"), ensure_ascii=False, separators=(",", ":"))
+                   anchors=anchors, old=old, pool=pool, roads=roads(stock["spots"])), open(ROOT / "site/data.json", "w"), ensure_ascii=False, separators=(",", ":"))
 
 
 if __name__ == "__main__":

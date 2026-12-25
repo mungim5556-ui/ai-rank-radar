@@ -98,6 +98,16 @@ nav li.on{background:var(--fg);color:var(--bg)}
 .days .me{justify-content:space-between;gap:8px;border-radius:0 8px 8px 0;font:400 20px/1.1 Euljiro,sans-serif}
 .days .me[data-i="0"]{background:#ff6a3c}.days .me[data-i="1"]{background:#8fd3f2}.days .me[data-i="2"]{background:#ff9ec4}.days .me[data-i="3"]{background:#43207a;color:#fff}
 .days em{flex:none;font-size:18px;font-style:normal;padding:5px 8px 4px;border-radius:14px;background:#fff;color:#c81d13}.days em.bad{background:var(--ink);color:#fff}
+.view{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.view button{min-height:44px;padding:4px;border-radius:22px;font:400 20px/1 Euljiro,sans-serif;background:none;color:var(--ink);border:2.5px solid var(--ink)}
+.view button[aria-pressed=true]{background:var(--ink);color:#fff}
+[hidden]{display:none!important}
+.map{display:grid;gap:8px}
+.map svg{width:100%;height:auto;display:block;border-radius:8px}
+.map text{font-family:Euljiro,sans-serif}
+.map .walk{stroke-dasharray:1;animation:walk 1.6s ease-in-out both}
+@keyframes walk{from{stroke-dashoffset:1}}
+.map p{display:flex;flex-wrap:wrap;gap:2px 14px}.map p svg{display:inline-block;width:26px;border-radius:0;vertical-align:middle;margin-right:5px}
 .sum{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px;text-align:center;font-size:14px}
 .sum b{display:block;font:400 31px/1.1 Euljiro,sans-serif;white-space:nowrap}
 @media(max-height:700px){main{gap:10px;padding-top:10px}.hero svg{width:29vh}.board{padding:34px 14px 28px}.ball{min-height:150px}.ball svg{width:140px}.reply{margin-top:0;padding-top:16px}}
@@ -187,6 +197,54 @@ const plate=a=>{const m=a.match(/^(.*?)\s+(지하\s*)?(\d[\d-]*)/)||[,a,'',''];
   return`<svg class="plate pop" viewBox="0 0 290 210" role="img" aria-label="건물번호판 ${esc(a)}"><path d="M145 6 280 62a8 8 0 0 1 5 8v122a12 12 0 0 1-12 12H17a12 12 0 0 1-12-12V70a8 8 0 0 1 5-8z" fill="#0b4ea2" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><g fill="#fff" text-anchor="middle" font-family="IBM Plex Sans KR,sans-serif" font-weight="700"><text x="145" y="92" font-size="${m[1].length>8?27:32}">${esc(m[1])}</text><text x="145" y="172" font-size="${m[3].length>5?62:78}" letter-spacing="-2">${esc(m[3])}</text></g></svg>`};
 const cross=`<svg class="x" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M6 6Q48 25 95 55" stroke-width="7"/><path class="b" pathLength="1" d="M94 5Q55 27 5 54" stroke-width="7"/><path pathLength="1" d="M9 3Q52 23 97 51" stroke-width="1.2"/><path class="b" pathLength="1" d="M96 9Q57 31 9 57" stroke-width="1.2"/></svg>`;
 
+/* ---------- 지도 ---------- */
+// 길은 data.json의 roads로 직접 그린다. 단위는 을지로3가역에서 동쪽, 남쪽으로 몇 m인지다.
+const X=(x,y,r=8)=>`<path d="M${x-r} ${y-r}L${x+r} ${y+r}M${x+r} ${y-r}L${x-r} ${y+r}" stroke="#e0261b" stroke-width="4.5" stroke-linecap="round"/>`;
+function chart(){
+  const W=320,H=300,en=at=>{const[n,e]=xy(at);return[e,-n]};
+  const mine=[D.center,...S.stops.map(t=>t.pick.at)].map(en),ai=[D.center,...S.stops.filter(t=>t.anchor).map(t=>t.anchor.at)].map(en);
+  const all=[...mine,...ai],lo=[0,1].map(j=>Math.min(...all.map(p=>p[j]))),hi=[0,1].map(j=>Math.max(...all.map(p=>p[j])));
+  const k=Math.min(.8,(W-76)/(hi[0]-lo[0]),(H-76)/(hi[1]-lo[1]));
+  const to=p=>[W/2+(p[0]-(lo[0]+hi[0])/2)*k,H/2+(p[1]-(lo[1]+hi[1])/2)*k].map(v=>+v.toFixed(1));
+  const line=ps=>'M'+ps.map(p=>p.join(' ')).join('L'),me=mine.map(to),no=ai.map(to);
+  const roads=D.roads.map(([n,v])=>[n,Array.from({length:v.length/2},(_,i)=>to([v[2*i],v[2*i+1]]))]).filter(([,ps])=>ps.some(p=>p[0]>-60&&p[0]<W+60&&p[1]>-60&&p[1]<H+60));
+  const draw=(f,c,w)=>roads.filter(([n])=>f(n)).map(([,ps])=>`<path d="${line(ps)}" stroke="${c}" stroke-width="${w}"/>`).join('');
+  // 붙어 있는 가게는 번호가 겹치지 않을 만큼만 벌린다.
+  for(let n=0;n<40;n++)for(let i=0;i<me.length;i++)for(let j=i+1;j<me.length;j++){
+    const a=me[i],b=me[j],dx=b[0]-a[0]||.1,dy=b[1]-a[1],d=Math.hypot(dx,dy),gap=(i?29:23)-d;
+    if(gap>0){const f=i?.5:0;a[0]-=dx/d*gap*f;a[1]-=dy/d*gap*f;b[0]+=dx/d*gap*(1-f);b[1]+=dy/d*gap*(1-f)}
+  }
+  for(const p of me)p.forEach((v,j)=>p[j]=+v.toFixed(1));
+  // 이름표는 번호와 선을 가장 적게 가리는 쪽에 놓는다.
+  const busy=[...me.map(p=>[p[0]-14,p[1]-14,28,28]),...no.slice(1).map(p=>[p[0]-9,p[1]-9,18,18])];
+  for(let i=1;i<me.length;i++)for(let t=.05;t<1;t+=.05)busy.push([me[i-1][0]+(me[i][0]-me[i-1][0])*t-4,me[i-1][1]+(me[i][1]-me[i-1][1])*t-4,8,8]);
+  const hit=(a,b)=>Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));
+  const cost=r=>busy.reduce((s,b)=>s+hit(r,b),0)+20*(Math.max(0,4-r[0])+Math.max(0,r[0]+r[2]-W+4)+Math.max(0,4-r[1])+Math.max(0,r[1]+r[3]-H+4));
+  const tag=([x,y],n,z)=>{
+    const t=n.length>9?n.split(' ')[0].slice(0,9):n,w=t.length*z*.9,h=z+3;
+    const r=[[x+17,y-h/2],[x-17-w,y-h/2],[x-w/2,y+16],[x-w/2,y-16-h],[x+10,y+13],[x-10-w,y+13],[x+10,y-13-h],[x-10-w,y-13-h]].map(p=>[...p,w,h]).sort((a,b)=>cost(a)-cost(b))[0];
+    busy.push(r);
+    return`<text x="${(r[0]+w/2).toFixed(1)}" y="${(r[1]+h-4).toFixed(1)}" font-size="${z}">${esc(t)}</text>`;
+  };
+  const tags=S.stops.map((t,i)=>tag(me[i+1],t.pick.name,17)).join('')+tag(me[0],'을지로3가역',14);
+  const seen=new Set,names=roads.filter(([n])=>n).map(([n,ps])=>{
+    for(let i=1;i<ps.length&&!seen.has(n);i++){
+      const[a,b]=[ps[i-1],ps[i]],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,w=n.length*11;let g=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;if(Math.abs(g)>90)g-=180*Math.sign(g);
+      const c=Math.abs(g)>45,r=c?[x-7,y-w/2,14,w]:[x-w/2,y-7,w,14];
+      if(r[0]>4&&r[1]>4&&r[0]+r[2]<W-4&&r[1]+r[3]<H-4&&!busy.some(q=>hit(r,q))){seen.add(n);busy.push(r);return`<text x="${x}" y="${y+3.8}" transform="rotate(${g.toFixed(1)} ${x} ${y})">${n==='청계천로'?'청계천':n}</text>`}
+    }return''}).join('');
+  const say=S.stops.map((t,i)=>`${i+1}번 ${t.pick.name}`).join(', ');
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="을지로 지도. 내가 간 길은 을지로3가역에서 ${esc(say)}"><rect width="${W}" height="${H}" fill="#ffdf7a"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">${draw(n=>!n,'#fff3cd',4)}${draw(n=>n==='청계천로','#fff',19)}${draw(n=>n&&n!=='청계천로','#fff',13)}${draw(n=>n==='청계천로','#8fd3f2',11)}
+<path d="${line(no)}" stroke="#5d576f" stroke-width="3" stroke-dasharray="1 7"/>${no.slice(1).map(p=>X(...p)).join('')}
+<path class="walk" pathLength="1" d="${line(me)}" stroke="#1b1730" stroke-width="5"/></g>
+<g font-size="11" fill="#6b5a2a" text-anchor="middle">${names}</g>
+<rect x="${me[0][0]-7}" y="${me[0][1]-7}" width="14" height="14" rx="3" fill="#1b1730"/>
+${S.stops.map((t,i)=>{const[x,y]=me[i+1],c=S.color[i];return`<circle cx="${x}" cy="${y}" r="13" fill="${BALL[c]}" stroke="#1b1730" stroke-width="3"/><text x="${x}" y="${y+6}" font-size="17" text-anchor="middle" fill="${c===3?'#fff':'#1b1730'}">${i+1}</text>`}).join('')}
+<g fill="#1b1730" stroke="#ffdf7a" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${tags}</g></svg>
+<p class="small"><span><svg viewBox="0 0 26 14" aria-hidden="true"><path d="M2 7h22" stroke="#1b1730" stroke-width="5" stroke-linecap="round"/></svg>내가 간 길</span><span><svg viewBox="0 0 26 14" aria-hidden="true"><path d="M1 7h25" stroke="#5d576f" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"/>${X(13,7,5)}</svg>AI가 보내려던 길</span></p>`;
+}
+
 /* ---------- 화면 ---------- */
 const bar=()=>`<nav aria-label="오늘의 캡슐"><ol>${S.slots.map((s,i)=>{const t=S.stops[i];return`<li class="${i===S.stops.length?'on':''}" aria-label="${t?NAME[s]+(t.good?' 대박':' 꽝'):i===S.stops.length?'지금 캡슐':'아직 모르는 캡슐'}">${t?(t.good?'승':'패'):i===S.stops.length?'!':'?'}</li>`}).join('')}</ol><button class="text" data-a="reset">처음부터</button></nav>`;
 const map=q=>`https://map.naver.com/p/search/${encodeURIComponent(q)}`;
@@ -202,7 +260,7 @@ ai:()=>{const a=S.now.anchor;return`${bar()}<p class="ask">${esc(a.q)}</p><div c
 bonus:()=>`${bar()}<h2 tabindex="-1">구경 캡슐이<br>나왔어요</h2><p>구경할 가게는 AI에게 물어본 기록이 없어서 바로 열어요.</p><div class="ball"><div class="roll">${bigBall(BALL[S.color[S.stops.length]])}</div></div><button data-a="hint" class="push">캡슐 열기</button>`,
 hint:()=>{const{anchor:a,pick:p,slot}=S.now;return`${bar()}<h2 tabindex="-1">${a?`${esc(a.name)}에서<br>꺾어서 ${mins(a.at,p.at)}분, ${NAME[slot]}`:`여기서 걸어서<br>${mins(S.at,p.at)}분, 구경`}</h2>${plate(p.addr)}<p class="way">이 번호판을 찾으면 이름이 열려요.${up(p.floor)?`<br>${up(p.floor)}`:''}<br>지금 자리에서 ${dir(S.at,p.at)}쪽${a?`으로 약 ${mins(S.at,p.at)}분`:'이에요'}</p><div class="push"><button data-a="open">도착했어요</button></div><a class="btn" style="background:#fff;color:var(--ink)" href="${map('서울 '+p.addr)}" target="_blank" rel="noopener">지도에서 길 찾기</a><div class="row"><button class="text" data-a="again" ${S.redo?'':'disabled style="opacity:.6;text-decoration:none"'}>${S.redo?'다시 뽑기 (오늘 한 번)':'다시 뽑기를 다 썼어요'}</button><button class="text" data-a="peek" id="peek">이름 먼저 보기</button></div>`},
 open:()=>{const{pick:p}=S.now;return`${bar()}<h2 tabindex="-1">오늘은 여기예요</h2><div class="board pop"><div class="sign">${esc(p.name)}</div><p>${esc(p.cat.replace(/ 소매업$| 전문$/,''))}</p>${p.old?'<span class="old">나라에서 뽑은 백년가게</span>':''}</div><p class="way">${S.now.anchor?`AI라면 ${esc(S.now.anchor.name)}에 갔을 거예요<br>`:''}<a href="${map('을지로 '+p.name)}" target="_blank" rel="noopener">지도에서 가게 보기</a></p><p class="push" style="font-weight:600;text-align:center">다녀와서 눌러 주세요</p><div class="judge"><button data-a="good">대박</button><button data-a="bad">꽝</button></div><div class="row"><button class="text" data-a="${S.redo?'again':'bad'}">${S.redo?'문을 닫았어요. 다시 뽑기':'문을 닫았어요. 꽝으로 남기기'}</button></div>`},
-done:()=>{const w=S.stops.filter(t=>t.good).length;return`<h1 tabindex="-1" style="font-size:clamp(36px,11vw,50px)">의외성에서<br>나오는 즐거움</h1><div class="card pop"><div class="sign">오늘의 가챠투데이</div><div class="days"><b>AI의 하루</b><b>나의 하루</b>${S.stops.map((t,i)=>`<span class="ai${t.anchor?' no':''}">${t.anchor?esc(t.anchor.name):'물어본 기록 없음'}</span><span class="me" data-i="${S.color[i]}" style="font-size:${fit(t.pick.name)}px">${esc(t.pick.name)}<em class="${t.good?'':'bad'}">${t.good?'대박':'꽝'}</em></span>`).join('')}</div><div class="sum"><p><b>0곳</b>AI와 겹친 곳</p><p><b>0분</b>계획한 시간</p><p><b>${w}승 ${S.stops.length-w}패</b>오늘의 뽑기</p></div><p class="small">을지로 ${THEME[S.theme].n}, ${S.day.replace(/-/g,'. ')}. ${src()}</p></div><button data-a="copy" id="copy" class="push">글로 복사하기</button><div class="row"><button class="text" data-a="reset">한 번 더 뽑아 보기</button></div>`}
+done:()=>{const w=S.stops.filter(t=>t.good).length;return`<h1 tabindex="-1" style="font-size:clamp(36px,11vw,50px)">의외성에서<br>나오는 즐거움</h1><div class="card pop"><div class="sign">오늘의 가챠투데이</div><div class="view"><button data-a="list" aria-pressed="true">비교표</button><button data-a="map" aria-pressed="false">지도</button></div><div class="map" id="map" hidden></div><div class="days" id="days"><b>AI의 하루</b><b>나의 하루</b>${S.stops.map((t,i)=>`<span class="ai${t.anchor?' no':''}">${t.anchor?esc(t.anchor.name):'물어본 기록 없음'}</span><span class="me" data-i="${S.color[i]}" style="font-size:${fit(t.pick.name)}px">${esc(t.pick.name)}<em class="${t.good?'':'bad'}">${t.good?'대박':'꽝'}</em></span>`).join('')}</div><div class="sum"><p><b>0곳</b>AI와 겹친 곳</p><p><b>0분</b>계획한 시간</p><p><b>${w}승 ${S.stops.length-w}패</b>오늘의 뽑기</p></div><p class="small">을지로 ${THEME[S.theme].n}, ${S.day.replace(/-/g,'. ')}. ${src()}</p></div><button data-a="copy" id="copy" class="push">글로 복사하기</button><div class="row"><button class="text" data-a="reset">한 번 더 뽑아 보기</button></div>`}
 };
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
 function go(s,focus=true){
@@ -211,6 +269,10 @@ function go(s,focus=true){
   app.innerHTML=V[s]();save();
   if(focus){scrollTo(0,0);app.querySelector('h1,h2').focus({preventScroll:true})}
 }
+function look(map){
+  const m=document.getElementById('map');m.innerHTML=map?chart():'';m.hidden=!map;document.getElementById('days').hidden=map;
+  for(const b of app.querySelectorAll('.view button'))b.setAttribute('aria-pressed',(b.dataset.a==='map')===map);
+}
 const wait=matchMedia('(prefers-reduced-motion:reduce)').matches?50:1050;
 const act={
   start(b){b.disabled=true;document.getElementById('hero').classList.add('go');setTimeout(next,wait)},
@@ -218,6 +280,7 @@ const act={
   hint(){go('hint')},open(){go('open')},again,good(){judge(true)},bad(){judge(false)},
   reset(){start(S.theme);go('home')},
   peek(b){const p=S.now.pick;b.outerHTML=`<a class="btn text" href="${map('을지로 '+p.name)}" target="_blank" rel="noopener">${esc(p.name)}, 영업 확인</a>`},
+  list(){look(false)},map(){look(true)},
   copy(b){const w=S.stops.filter(t=>t.good).length,t=[`오늘의 가챠투데이, 을지로 ${THEME[S.theme].n}`,...S.stops.map(t=>`${t.anchor?t.anchor.name+' 대신 ':''}${t.pick.name} ${t.good?'대박':'꽝'}`),`AI와 겹친 곳 0곳, 계획한 시간 0분, ${w}승 ${S.stops.length-w}패`,'의외성에서 나오는 즐거움'].join('\n');
     navigator.clipboard.writeText(t).then(()=>b.textContent='복사했어요',()=>b.textContent='복사가 막혀 있어요. 화면을 캡처해 주세요')}
 };
