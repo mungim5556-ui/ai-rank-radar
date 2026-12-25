@@ -1,0 +1,40 @@
+name: site
+
+# 저장소 변수 PUBLISH가 true일 때만 움직인다. 켜기 전에는 데이터도 화면도 올라가지 않는다.
+# 필요한 것: 비밀값 GENRANK_API_KEY, Settings > Pages > Source를 GitHub Actions로.
+# 자료를 받지 못하거나 가게 수가 너무 적으면 멈추고, 지난번에 올린 화면이 그대로 남는다.
+
+on:
+  schedule:
+    - cron: "23 22 * * 0" # 한국 시간 월요일 오전 7시 23분. GenRank는 일요일 새벽에 새 주를 잰다.
+  push:
+    paths: ["site/**", "data/**", "scripts/update.py", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+
+jobs:
+  deploy:
+    if: vars.PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/update.py
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

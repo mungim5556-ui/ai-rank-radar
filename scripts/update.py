@@ -1,11 +1,12 @@
-"""을지로 화면 시안에 쓸 data.json을 만든다.
+"""매주 한 번 돌려 site/data.json을 새로 만든다.
 
-입력 (모두 저장소 밖에 둔다)
-  --genrank  GET /api/v2/questions/results 응답 (을지로 카페·맛집 질문 6개)
-  --shops    소상공인시장진흥공단 상가(상권)정보, 서울 CSV. 위치와 업종에 쓴다.
-  --license  서울시 음식점 인허가 정보 CSV (cp949). 영업 중인지 확인하는 데 쓴다.
-             중구 OA-18653·OA-18678, 종로구 OA-18652·OA-18677
-  --old      중소벤처기업부 백년가게 지정 현황 CSV (cp949)
+  python3 scripts/update.py
+
+받아 오는 것
+  GenRank API v2       을지로 카페·맛집 질문 6개의 이번 주 답변 (환경 변수 GENRANK_API_KEY)
+  서울시 인허가 정보   중구·종로구 일반음식점, 휴게음식점. 영업 중인지 확인하는 데 쓴다.
+미리 만들어 둔 것
+  data/base.json       을지로 가게의 위치와 업종, 체인 목록, 백년가게 (scripts/make_base.py)
 
 규칙
   기준점(anchors): 이번 주에 AI 2개 이상이 말했고, 인허가 자료에서 영업 중인 가게
@@ -15,15 +16,21 @@
 
 이름으로 맞추기 때문에 등록된 상호가 간판과 다른 가게는 놓칠 수 있다.
 구경 가게(문구, 조명 등)는 인허가 업종이 아니어서 영업 여부를 확인하지 못한다.
+
+로그는 누구나 볼 수 있으므로 GenRank 답변 내용은 찍지 않는다. 자세히 보려면 --verbose를 붙인다.
 """
-import argparse, collections, csv, io, json, math, re
+import collections, concurrent.futures, csv, http.client, io, json, math, os, pathlib, re, sys, time, urllib.parse, urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+QUESTIONS = [f"places-{k}--seoul-jung" for k in
+             ("dining-chinese", "dining-japanese", "dining-western", "dining-korean", "dining", "cafes")]
+LICENSES = ("OA-18653", "OA-18678", "OA-18652", "OA-18677")  # 중구 일반·휴게, 종로구 일반·휴게
+# 이보다 적으면 자료가 잘못된 것으로 보고 멈춘다. 멈추면 지난주 화면이 그대로 남는다.
+AT_LEAST = {"meal": 200, "cafe": 50, "sight": 10, "anchors": 12}
 
 CENTER = (37.5663, 126.9919)  # 을지로3가역
 NEAR = 260                    # 직선 260m, 걸어서 5분쯤
 AREA = 1000
-CHAIN = 5                     # 서울에 이보다 많으면 체인
-HEAD = 8                      # 앞 네 글자가 같은 음식점이 이보다 많은 동에 있으면 체인
-CHAIN_PREFIX = 15             # "투썸플레이스○○점"처럼 지점명이 붙은 이름을 거를 때
 
 # 간판과 등록된 상호가 다른 기준점: 간판 이름 -> (주소, 등록된 상호)
 ALIAS = {
@@ -31,22 +38,10 @@ ALIAS = {
     "호텔수선화": ("충무로7길 17", "수선화"),
     "을지다방": ("을지로 124-1", "을지"),
 }
-# 백년가게는 원본 주소에 오타와 괄호가 섞여 있어 손으로 맞춘다. "저녁"은 맥줏집이라 저녁에만 나온다.
-OLD = {
-    "을지": ("충무로 49-2", "저녁"),
-    "부산복집": ("수표로2길 25", "식사"),
-    "은주식당": ("창경궁로8길 32", "식사"),
-}
-MEAL = {"한식", "중식", "일식", "서양식", "동남아시아", "기타 외국식", "기타 간이"}
-SKIP = re.compile(r"구내식당|뷔페|기사식당|출장|도시락|아이스크림|빵|떡|한과|토스트|피자|버거|치킨")
 SKIP_LICENSE = re.compile(r"호프|소주방|감성주점|룸살롱|키즈|아이스크림|급식")
 # 이름으로 거르는 곳: 구내식당 운영사, 노래주점, 사무실
 SKIP_NAME = re.compile(r"에프앤에스|푸드시스템|웰스토리|급식|케이터링|구내|공사|본부|노래|단란|유흥|룸싸롱|기획|컴퍼니|플래닝|무역|유통|주식회사|인터내셔널|에프앤비|건설|산업|프라퍼티|코퍼레이션|아카데미|조합")
 BRAND = re.compile(r"메가엠지씨|할리스|커피빈|이디야|투썸|컴포즈|테라로사|만랩|스타벅스|빽다방|놀숲|우디|알리바바|아운티제니|카페051|리틀파파포|북창동순두부|혼술바|스시히바리|배떡|치르치르")
-# 구경 업종은 길에서 볼 수 있는 1층 가게만 쓴다. (위층 "서점"은 출판사 사무실인 경우가 많다)
-SIGHT = {"서점", "사진기/기타 광학기기 소매업", "문구/회화용품 소매업", "장난감 소매업", "중고 상품 소매업",
-         "악기 소매업", "음반/비디오물 소매업", "전기용품/조명장치 소매업", "철물/공구 소매업"}
-SIGHT_NAME = re.compile(r"서점|책|북|문구|카메라|완구|토이|장난감|레코드|음반|악기|기타|조명|철물|공구|좌판")
 KNOWN = {"한식", "중국식", "일식", "경양식", "분식", "횟집"}
 
 norm = lambda s: re.sub(r"[^0-9a-z가-힣]", "", re.sub(r"\(.*?\)", "", s).lower())
@@ -58,31 +53,42 @@ def meters(a, b):
     return math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 111000 * math.cos(math.radians(a[0])))
 
 
-def load_shops(path):
-    chains, heads, rows = collections.Counter(), collections.defaultdict(set), []
-    for r in csv.DictReader(open(path, encoding="utf-8-sig")):
-        k = norm(r["상호명"])
-        chains[k] += 1
-        if r["상권업종대분류명"] == "음식":
-            heads[k[:4]].add(r["행정동명"])
-        if r["시군구명"] not in ("중구", "종로구") or not r["위도"]:
-            continue
-        at = (float(r["위도"]), float(r["경도"]))
-        if meters(CENTER, at) > AREA + NEAR:
-            continue
-        rows.append(dict(name=" ".join(filter(None, [r["상호명"], r["지점명"]])), key=k,
-                         full=norm(r["상호명"] + r["지점명"]), big=r["상권업종대분류명"], mid=r["상권업종중분류명"],
-                         small=r["상권업종소분류명"], at=at, floor=r["층정보"],
-                         addr=re.sub(r"^서울특별시 \S+ ", "", r["도로명주소"])))
-    chains.update({"^" + h: len(dong) for h, dong in heads.items() if len(h) == 4})
-    return rows, chains
+def get(url, data=None, headers=None):
+    for wait in (3, 10, 30, None):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data, headers or {}), timeout=90) as r:
+                return r.read()
+        except (OSError, http.client.HTTPException) as e:  # 받다가 끊긴 경우도 다시 받는다
+            if wait is None or getattr(e, "code", 500) in (400, 401, 403, 404):
+                sys.exit(f"받지 못함: {urllib.parse.urlsplit(url).netloc} {e}")
+            time.sleep(wait)
 
 
-def load_license(paths, spot):
+def fetch_genrank():
+    key = os.environ.get("GENRANK_API_KEY")
+    url = "https://www.genrank.com/api/v2/questions/results?language=ko&slugs=" + ",".join(QUESTIONS)
+    d = json.loads(get(url, headers={"Authorization": "Bearer " + key} if key else {}))
+    if d.get("missing") or len(d["results"]) != len(QUESTIONS):
+        sys.exit("GenRank 질문이 빠졌음: " + ", ".join(d.get("missing", [])))
+    return d["results"]
+
+
+def fetch_license(code):
+    form = dict(srvType="S", infId=code, serviceKind=1, pageNo=1, gridTotalCnt="", ssUserId="SAMPLE_VIEW",
+                strWhere="", strOrderby="", filterCol="필터선택", txtFilter="")
+    raw = get("https://datafile.seoul.go.kr/bigfile/iot/sheet/csv/download.do", urllib.parse.urlencode(form).encode(),
+              {"Referer": "https://data.seoul.go.kr/"}).decode("cp949", "replace")
+    rows = list(csv.DictReader(io.StringIO(raw)))
+    if not rows or "영업상태명" not in rows[0]:
+        sys.exit("인허가 자료 형식이 바뀌었음: " + code)
+    return rows
+
+
+def open_shops(files, spot):
     """영업 중인 가게를 주소별로 모은다. 위치를 아는 주소만 남긴다."""
     out, day = collections.defaultdict(list), ""
-    for p in paths:
-        for r in csv.DictReader(io.StringIO(open(p, "rb").read().decode("cp949", "replace"))):
+    for rows in files:
+        for r in rows:
             day = max(day, r["데이터갱신일자"].strip()[:10])
             m = re.search(r"구\s+(\S+(?:로|길))\s*(?:지하\s*)?(\d+(?:-\d+)?)", r["도로명주소"])
             if m and f"{m[1]} {m[2]}" in spot and r["영업상태명"].startswith("영업"):
@@ -96,15 +102,6 @@ def same(key, x):
     """이름이 같거나, 지점명과 회사명을 떼면 같은가."""
     b = base(key)
     return x == key or len(b) >= 2 and (base(x) == b or len(b) >= 3 and (b in x or len(x) >= 3 and x in key))
-
-
-def kind(r):
-    if r["small"] == "카페":
-        return "cafe"
-    if r["big"] == "음식" and r["mid"] in MEAL and not SKIP.search(r["small"]):
-        return "meal"
-    if r["small"] in SIGHT and r["floor"] in ("", "1") and SIGHT_NAME.search(r["name"]):
-        return "sight"
 
 
 def category(shop, lic):
@@ -130,16 +127,17 @@ def find_anchor(name, licensed):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    for f in ("genrank", "shops", "old", "out"):
-        ap.add_argument("--" + f, required=True)
-    ap.add_argument("--license", required=True, nargs="+")
-    a = ap.parse_args()
-    rows, chains = load_shops(a.shops)
-    licensed, day = load_license(a.license, {r["addr"]: r["at"] for r in rows})
-    gen = json.load(open(a.genrank))["results"]
-    prefixes = tuple(k for k, n in chains.items() if n > CHAIN_PREFIX and len(k) >= 3)
-    old_names = {(norm(n), addr) for n, (addr, _) in OLD.items()}
+    verbose = "--verbose" in sys.argv
+    stock = json.load(open(ROOT / "data/base.json"))
+    rows = [dict(zip(stock["fields"], r)) for r in stock["shops"]]
+    names, heads, prefixes = (set(stock["chains"][k]) for k in ("names", "heads", "prefixes"))
+    prefixes = tuple(prefixes)
+    old_names = {(o[0], o[3]) for o in stock["old"]}
+    with concurrent.futures.ThreadPoolExecutor(5) as ex:
+        gen = ex.submit(fetch_genrank)
+        files = list(ex.map(fetch_license, LICENSES))
+        gen = gen.result()
+    licensed, day = open_shops(files, {a: tuple(at) for a, at in stock["spots"].items()})
 
     said, best, models = set(), {}, {}
     for res in gen:
@@ -168,13 +166,13 @@ def main():
         return bool({key, base(key)} & said_base) or any(len(s) >= 3 and (s in key or (len(key) >= 3 and key in s)) for s in said)
 
     def chain(key):
-        return chains[key] > CHAIN or chains["^" + key[:4]] > HEAD or key.startswith(prefixes) or bool(BRAND.search(key))
+        return key in names or key[:4] in heads or key.startswith(prefixes) or bool(BRAND.search(key))
 
     alias = {norm(reg) for _, reg in ALIAS.values()}  # 같은 상호로 다른 주소에 있으면 이전한 가게일 수 있다
     pool, dropped, seen = [], collections.Counter(), set()
     for r in rows:
-        k = kind(r)
-        if not k or SKIP_NAME.search(r["name"]) or (r["key"], r["addr"]) in old_names or (r["key"], r["addr"]) in seen:
+        k = r["kind"]
+        if SKIP_NAME.search(r["name"]) or (r["name"], r["addr"]) in old_names or (r["key"], r["addr"]) in seen:
             continue
         near = [x for x in anchors if meters(x["at"], r["at"]) <= NEAR and (k == "sight" or x["kind"] == k)]
         if not near:
@@ -208,25 +206,19 @@ def main():
         else:
             pool.append([name, k, cat, r["addr"], r["floor"], round(r["at"][0], 5), round(r["at"][1], 5)])
 
-    old = []
-    for r in list(csv.reader(open(a.old, encoding="cp949", newline="")))[1:]:
-        if r[1] in OLD and "구" in r[2][:9]:
-            addr, slot = OLD[r[1]]
-            lic = [x for x in licensed.get(addr, []) if x["key"] == norm(r[1])]
-            if lic and addr in r[2] and norm(r[1]) not in said_base:
-                shop = next((x for x in rows if x["addr"] == addr and x["key"] == norm(r[1])), None)
-                old.append([r[1], slot, category(shop, lic[0]) if shop else lic[0]["kind"], addr, shop["floor"] if shop else "",
-                            *[round(v, 5) for v in lic[0]["at"]]])
+    old = [o for o in stock["old"] if norm(o[0]) not in said_base and any(x["key"] == norm(o[0]) for x in licensed.get(o[3], []))]
 
+    count = dict(collections.Counter(p[1] for p in pool), anchors=len(anchors))
+    print("GenRank", gen[0]["week_start"], "주, 인허가", day, "기준")
+    print("후보", count, "뺀 가게", dict(dropped), "위치를 못 찾은 기준점", len(lost))
+    if verbose:
+        print("기준점", [(x["name"], len(x["ai"]), x["addr"]) for x in anchors], "\n못 찾음", lost)
+    short = [k for k, n in AT_LEAST.items() if count.get(k, 0) < n]
+    if short:
+        sys.exit("가게가 너무 적어서 멈춤: " + ", ".join(short))
     json.dump(dict(week=gen[0]["week_start"], checked=day, models=[models[m["model_id"]] for m in gen[0]["models"]], center=CENTER,
-                   anchors=anchors, old=old, pool=pool), open(a.out, "w"), ensure_ascii=False, separators=(",", ":"))
-    print("인허가 기준일", day)
-    print("기준점", len(anchors), [(x["name"], x["kind"], len(x["ai"]), x["addr"]) for x in anchors])
-    print("기준점에서 빠짐", lost)
-    print("AI가 말한 이름", len(said), "뺀 가게", dict(dropped))
-    print("후보", dict(collections.Counter(p[1] for p in pool)))
-    print("업종", collections.Counter(p[2] for p in pool).most_common())
-    print("백년가게", old)
+                   anchors=anchors, old=old, pool=pool), open(ROOT / "site/data.json", "w"), ensure_ascii=False, separators=(",", ":"))
 
 
-main()
+if __name__ == "__main__":
+    main()
