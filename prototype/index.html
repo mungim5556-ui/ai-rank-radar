@@ -109,11 +109,11 @@ const BALL=['#ff6a3c','#8fd3f2','#ff9ec4','#43207a']; // body[data-c]와 같은 
 const SNACK=/분식/,eats=k=>k==='meal'||k==='snack';
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
 const THEME={
-  any:{n:'아무거나',d:'4곳. 무엇이 몇 번째로 나올지 몰라요.',f(){let a;do a=shuffle(['meal','meal','snack','cafe','cafe','sight','sight']).slice(0,4);while(!a.includes('meal')||!a.includes('cafe')||a.some((k,i)=>i&&(k===a[i-1]||eats(k)&&eats(a[i-1]))));return a}},
-  eat:{n:'먹방',d:'4곳. 밥 두 번에 분식과 카페까지 먹어요.',f:()=>['meal',...shuffle(['cafe','snack']),'meal']},
-  cafe:{n:'커피',d:'3곳. 카페만 세 번 뽑아요.',f:()=>['cafe','cafe','cafe']},
+  any:{n:'아무거나',d:'무엇이 나올지 모르는 네 곳을 추천해줘요.',f(){let a;do a=shuffle(['meal','meal','snack','cafe','cafe','sight','sight']).slice(0,4);while(!a.includes('meal')||!a.includes('cafe')||a.some((k,i)=>i&&(k===a[i-1]||eats(k)&&eats(a[i-1]))));return a}},
+  eat:{n:'먹방',d:'식당 두 곳과 분식집, 카페를 추천해줘요.',f:()=>['meal',...shuffle(['cafe','snack']),'meal']},
+  cafe:{n:'커피',d:'카페 세 곳을 추천해줘요.',f:()=>['cafe','cafe','cafe']},
   walk:{n:'구경',d:'볼거리 두 곳과 카페, 식당을 추천해줘요.',f:()=>['sight',...shuffle(['sight','cafe','meal'])]},
-  short:{n:'짧게',d:'2곳. 밥 한 번, 카페 한 번.',f:()=>shuffle(['meal','cafe'])}
+  short:{n:'짧게',d:'식당과 카페를 한 곳씩 추천해줘요.',f:()=>shuffle(['meal','cafe'])}
 };
 let D,S;
 
