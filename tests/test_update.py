@@ -1,0 +1,61 @@
+"""scripts/update.py의 이름 맞추기와 길 그리기 시험. 인터넷에 접속하지 않는다."""
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+import update
+
+
+def licence(name, address, state="영업/정상", kind="한식"):
+    return {"관리번호": name + address, "사업장명": name, "업태구분명": kind, "영업상태명": state,
+            "도로명주소": f"서울특별시 중구 {address}, 1층 (을지로3가)", "데이터갱신일자": "2026-01-05 00:00:00"}
+
+
+class Names(unittest.TestCase):
+    def test_norm_drops_brackets_and_marks(self):
+        self.assertEqual(update.norm("Cafe 시험 (을지로점)"), "cafe시험")
+
+    def test_base_drops_branch(self):
+        self.assertEqual(update.base("시험식당을지로점"), "시험식당")
+        self.assertEqual(update.base("시험식당본점"), "시험식당")
+
+    def test_same_shop(self):
+        self.assertTrue(update.same("시험식당", "시험식당본점"))
+        self.assertFalse(update.same("시험식당", "다른식당"))
+
+    def test_unsorted_category_comes_from_licence(self):
+        self.assertEqual(update.category({"small": "백반/한정식"}, {"kind": "중국식"}), "중식")
+        self.assertEqual(update.category({"small": "백반/한정식"}, {"kind": "기타"}), "식당")
+        self.assertEqual(update.category({"small": "국수/칼국수"}, {"kind": "한식"}), "국수/칼국수")
+
+
+class Licences(unittest.TestCase):
+    def test_keeps_only_open_shops_at_known_addresses(self):
+        spot = {"시험로 1": update.CENTER, "시험로 2": update.CENTER}
+        shops, day = update.open_shops([[licence("연 가게", "시험로 1"), licence("닫은 가게", "시험로 2", "폐업"),
+                                         licence("먼 가게", "다른로 9")]], spot)
+        self.assertEqual({a: [x["name"] for x in v] for a, v in shops.items()}, {"시험로 1": ["연 가게"]})
+        self.assertEqual(day, "2026-01-05")
+
+
+class Roads(unittest.TestCase):
+    def setUp(self):
+        lat, lon = update.CENTER
+        # 번호 1마다 동쪽으로 10m. 홀수는 북쪽 15m, 짝수는 남쪽 15m에 있다.
+        self.spots = {f"시험로 {n}": (lat + (15 if n % 2 else -15) / 111000, lon + n * 10 / 88000) for n in range(1, 60)}
+
+    def test_line_runs_down_the_middle(self):
+        (name, line), = update.roads(self.spots)
+        self.assertEqual(name, "시험로")
+        self.assertTrue(all(abs(y) <= 1 for y in line[1::2]), line)
+        self.assertEqual(line[0::2], sorted(line[0::2]))
+
+    def test_breaks_where_the_road_is_cut(self):
+        far = {f"시험로 {n}": (at[0], at[1] + 1500 / 88000) for n, at in
+               ((int(a.split()[1]) + 200, at) for a, at in self.spots.items())}
+        self.assertEqual(len(update.roads(self.spots | far)), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

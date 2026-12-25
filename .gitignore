@@ -1,3 +1,4 @@
 # GenRank 답변에서 만든 파일. 저장소에는 올리지 않고 매주 웹사이트에만 싣는다.
 site/data.json
 __pycache__/
+node_modules/

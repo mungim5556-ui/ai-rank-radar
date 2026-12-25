@@ -1,0 +1,91 @@
+# 가챠투데이
+
+> 의외성에서 나오는 즐거움
+
+쉬는 날 계획 짜기 귀찮을 때, AI가 말하지 않은 을지로 가게를 캡슐로 뽑아 하루를 노는 웹앱이다.
+
+1. AI 6개가 추천한 가게를 먼저 보여 준다. 거기로는 가지 않는다.
+2. 그 근처 걸어서 5분 안에서, 어떤 AI도 말하지 않은 가게가 캡슐로 나온다.
+3. 가게 이름은 숨기고 건물번호판만 보여 준다. 찾아가면 이름이 열린다.
+4. 하루가 끝나면 AI가 보내려던 길과 내가 간 길을 을지로 지도에 겹쳐 보여 준다.
+
+왜 이렇게 만들었는지는 [기획서](docs/plan.md)에 있다.
+
+## GenRank 데이터를 쓰는 곳
+
+| 쓰는 곳 | GenRank에서 받는 것 |
+|---|---|
+| 캡슐마다 출발점이 되는 가게 | 이번 주 AI 6개 중 2개 이상이 말한 을지로 식당과 카페 |
+| 뽑기에서 빼는 가게 | 최근 4주 답변에 한 번이라도 나온 모든 가게 이름 |
+| 마지막 지도의 점선 | AI 추천대로 갔을 때의 길 |
+
+이 데이터가 없으면 어디서 방향을 틀지, 어떤 가게가 "AI가 말하지 않은 곳"인지 알 수 없다.
+
+## 실행
+
+GenRank API 키가 필요하다. 받은 데이터 `site/data.json`은 저장소에 올리지 않는다.
+
+```bash
+GENRANK_API_KEY=발급받은_키 python3 scripts/update.py
+```
+
+```bash
+npm start
+```
+
+http://localhost:8000 을 연다. 설치할 것은 Python 3뿐이다.
+
+## 구조
+
+```
+site/              웹사이트. 빌드 없이 그대로 올린다.
+  js/course.js     뽑기 규칙, 거리 계산
+  js/app.js        화면과 버튼
+  js/map.js        마지막 카드의 지도
+  js/art.js        뽑기 기계, 캡슐, 번호판 그림
+  style.css
+scripts/update.py  매주 자료를 받아 site/data.json을 만든다
+scripts/make_base.py  상가정보가 새로 나올 때 data/base.json을 만든다
+tests/             시험. 가짜 가게를 써서 API 키 없이 돌아간다.
+```
+
+자주 고치는 곳
+
+- 테마를 더하거나 순서를 바꾸기: `site/js/course.js`의 `THEME`
+- 걷는 거리: `course.js`와 `update.py`의 `NEAR`
+- 거르는 가게: `update.py`의 `SKIP_NAME`, `BRAND`
+- 다른 동네로 옮기기: `update.py`의 `CENTER`, `QUESTIONS`, `LICENSES`를 바꾸고 `make_base.py`를 다시 돌린다. 화면 글의 동네 이름과 `course.js`의 기준 좌표도 바꾼다.
+
+## 시험
+
+```bash
+npm ci && npx playwright install chromium
+```
+
+```bash
+npm test
+```
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+테마마다 수백 번 뽑아 빈 캡슐, 겹치는 가게, 5분을 넘는 거리가 없는지 보고, 브라우저로 처음부터 끝까지 눌러 본다. 올릴 때마다 깃허브에서도 돌아간다.
+
+## 매주 갱신
+
+`.github/workflows/site.yml`이 월요일 아침마다 자료를 새로 받아 GitHub Pages에 올린다. 자료를 받지 못하거나 가게 수가 너무 적으면 멈추고 지난주 화면을 그대로 둔다. 저장소 변수 `PUBLISH`가 `true`일 때만 움직인다.
+
+## 알려진 한계
+
+- "AI가 말하지 않은 곳"은 GenRank가 잰 답변에 이름이 없었다는 뜻이다. 한적하거나 맛있다는 보장이 아니다.
+- 이름으로 맞추므로, 등록된 상호가 간판과 다른 가게는 놓칠 수 있다.
+- 쉬는 날과 영업시간은 알 수 없다. 구경 가게는 인허가 업종이 아니어서 영업 여부도 확인하지 못한다.
+
+## 출처
+
+- AI 답변: [GenRank.com](https://www.genrank.com)
+- 가게 위치와 업종: 소상공인시장진흥공단 상가(상권)정보
+- 영업 여부: 서울 열린데이터광장 일반음식점·휴게음식점 인허가 정보
+- 백년가게: 중소벤처기업부 백년가게 지정 현황
+- 글꼴: 배달의민족 을지로체, IBM Plex Sans KR

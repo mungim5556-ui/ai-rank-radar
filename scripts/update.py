@@ -167,8 +167,10 @@ def main():
         gen = gen.result()
     licensed, day = open_shops(files, {a: tuple(at) for a, at in stock["spots"].items()})
 
-    said, best, models = set(), {}, {}
+    said, best, models, answers = set(), {}, {}, 0
     for res in gen:
+        # 최근 4주 동안 AI마다 몇 번 물었는지
+        answers += sum({c["model_id"]: c["trials"] for c in res["cells_4w"]["cells"]}.values())
         models.update({m["model_id"]: m["name"] for m in res["models"]})
         said |= {norm(e["name"]) for e in res["entities"]}
         by = collections.defaultdict(set)
@@ -245,6 +247,7 @@ def main():
     if short:
         sys.exit("가게가 너무 적어서 멈춤: " + ", ".join(short))
     json.dump(dict(week=gen[0]["week_start"], checked=day, models=[models[m["model_id"]] for m in gen[0]["models"]], center=CENTER,
+                   answers=answers, names=len(said),
                    anchors=anchors, old=old, pool=pool, roads=roads(stock["spots"])), open(ROOT / "site/data.json", "w"), ensure_ascii=False, separators=(",", ":"))
 
 
