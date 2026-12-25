@@ -44,7 +44,7 @@ const screens = {
       ([id, t]) =>
         `<label><input type="radio" name="theme" id="t-${id}" value="${id}"${id === state.theme ? " checked" : ""}>${t.name}</label>`,
     );
-    return `<p class="brand sign">가챠투데이</p>
+    return `<div class="top"><p class="brand sign">가챠투데이</p><p class="small">출처 ${link("https://www.genrank.com", "GenRank.com")}</p></div>
 <h1 tabindex="-1">의외성에서<br>나오는 즐거움</h1>
 <p>쉬는 날 계획 짜기 귀찮을 때,<br>AI가 말하지 않은 을지로 가게를 뽑아요.<br><b>이름은 도착해야 열려요.</b></p>
 <div class="hero" id="hero">${machine()}</div>

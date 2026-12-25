@@ -126,13 +126,15 @@ for (const [width, height] of [
   [1280, 720],
   [1366, 625],
 ]) {
-  test(`${width}x${height}: 첫 화면에 시작 버튼이 다 보인다`, async (t) => {
+  test(`${width}x${height}: 첫 화면에 시작 버튼과 출처가 다 보인다`, async (t) => {
     const page = await open(t, { viewport: { width, height } });
     const button = page.locator("[data-a=start]");
     await button.waitFor();
     await page.evaluate(() => document.fonts.ready);
     const box = await button.boundingBox();
     assert.ok(box.y + box.height <= height, `버튼 끝 ${Math.round(box.y + box.height)}px`);
+    const source = await page.locator(".top a").boundingBox();
+    assert.ok(source.y >= 0 && source.x + source.width <= width, "출처가 첫 화면에 보여야 한다");
     assert.equal(await overflows(page), false);
   });
 }

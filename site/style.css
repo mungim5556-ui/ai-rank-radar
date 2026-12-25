@@ -196,6 +196,14 @@ summary:focus-visible {
   text-align: center;
   text-wrap: balance;
 }
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.top a {
+  padding-block: 12px;
+}
 .brand {
   font-size: 26px;
 }
