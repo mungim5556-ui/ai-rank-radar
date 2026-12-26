@@ -68,6 +68,7 @@ scripts/names.py   AI가 말한 이름과 등록된 상호가 같은 가게인�
 scripts/fake.py    키 없이 실행하거나 시험할 때 쓰는 지어낸 을지로
 scripts/check.js   새 자료로 하루를 수천 번 보내 보고, 이상하면 배포를 멈춘다
 scripts/capture.js 위의 화면 사진과 시연 영상을 다시 만든다
+scripts/sound.js   시연 영상의 음악과 효과음을 계산해서 만든다. 남의 음원을 쓰지 않는다
 scripts/make_base.py  상가정보가 새로 나올 때 data/base.json을 만든다
 data/play.json     서울시 자료에 없어서 직접 확인한 구경할 곳
 tests/             시험. 가짜 가게를 써서 API 키 없이 돌아간다.

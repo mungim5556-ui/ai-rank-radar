@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { soundtrack } from "./sound.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const ROOT = new URL("../", import.meta.url).pathname;
@@ -132,6 +133,7 @@ async function film(browser, url) {
   await Promise.all([page.evaluate(() => document.fonts.ready), app.evaluate(() => document.fonts.ready)]);
 
   const list = [];
+  const cues = []; // 소리를 넣을 자리: [이름, 초]
   let total = 0;
   const frame = async (seconds) => {
     // 무대 바탕은 휴대폰 화면 색을 따라간다
@@ -159,7 +161,7 @@ async function film(browser, url) {
       },
       [title, text],
     );
-  /** 누르는 자리를 보여 주고 누른다. 설명은 누른 순간에 바꾼다. */
+  /** 누르는 자리를 보여 주고 누른다. 설명과 소리는 누른 순간에 맞춘다. */
   const press = async (action, animation = 0, title = null, text = "") => {
     const box = await app.locator(`[data-a=${action}]`).first().boundingBox();
     for (let i = 1; i <= 7; i++) {
@@ -179,6 +181,7 @@ async function film(browser, url) {
     }
     await page.evaluate(() => (document.getElementById("tap").style.opacity = 0));
     await app.evaluate((a) => document.querySelector(`[data-a=${a}]`).click(), action);
+    cues.push([action === "map" ? "walk" : action, total]);
     if (title) await say(title, text);
     if (animation) await play(animation);
   };
@@ -186,6 +189,7 @@ async function film(browser, url) {
   await say("쉬는 날,<br>계획 짜기<br>귀찮을 때", "을지로에서 뭐 하고 놀지 뽑아요.");
   await frame(3);
   await press("start", 1.05);
+  cues.push(["ai", total]);
   await say("AI가 추천한<br>가게를<br>먼저 보여줘요", "AI 6개에게 매주 물어본 GenRank 기록이에요.");
   await play(0.5);
   await frame(3);
@@ -201,6 +205,7 @@ async function film(browser, url) {
   for (let i = 1; i < 4; i++) {
     await press("good", 0.45, "다음에 뭐가<br>나올지는<br>몰라요", "그래서 재밌어요.");
     if (await app.locator("[data-a=cross]").count()) {
+      cues.push(["ai", total - 0.15]); // 대박 소리와 겹치지 않게 조금 늦춘다
       await frame(0.9);
       await press("cross", 1.2);
       await frame(0.3);
@@ -214,6 +219,7 @@ async function film(browser, url) {
     await frame(1);
   }
 
+  cues.push(["walk", total + 7 / FPS]);
   await press(
     "good",
     2.2,
@@ -229,8 +235,9 @@ async function film(browser, url) {
   await page.close();
 
   writeFileSync(join(dir, "list.txt"), list.join("\n"));
+  writeFileSync(join(dir, "sound.wav"), soundtrack(cues, total));
   const out = join(ROOT, "site/demo.mp4");
-  const args = `-y -loglevel error -f concat -safe 0 -i ${dir}/list.txt -vf fps=${FPS},format=yuv420p -c:v libx264 -preset medium -crf 20 -movflags +faststart`;
+  const args = `-y -loglevel error -f concat -safe 0 -i ${dir}/list.txt -i ${dir}/sound.wav -vf fps=${FPS},format=yuv420p -c:v libx264 -preset medium -crf 20 -c:a aac -b:a 160k -movflags +faststart`;
   const run = spawnSync("ffmpeg", [...args.split(" "), out], { stdio: "inherit" });
   if (run.status !== 0) throw new Error("ffmpeg이 영상을 만들지 못했다");
   rmSync(dir, { recursive: true });
